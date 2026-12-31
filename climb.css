@@ -1,0 +1,179 @@
+#climb {
+  position: absolute;
+  top: 61px;
+  right: 18px;
+  width: 222px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 124px);
+  overflow: auto;
+  scrollbar-width: thin;
+  border: 1px solid #41556a;
+  border-radius: 8px;
+  background: #101b28f2;
+  color: #c1d2e2;
+  font-size: 12px;
+}
+#climb:has([aria-expanded="false"]) {
+  width: auto;
+}
+#climbToggle {
+  width: 100%;
+  height: 33px;
+  font-size: 13px;
+  color: #edf4fc;
+}
+#climbToggle svg {
+  width: 16px;
+  color: var(--mint);
+}
+#climbSource {
+  margin-left: auto;
+  font-size: 11px;
+  color: #9bb3c6;
+}
+#climbToggle::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid #9eb3c8;
+  border-width: 1px 1px 0 0;
+  transform: translateY(2px) rotate(-45deg);
+}
+#climbToggle[aria-expanded="false"]::after {
+  transform: translateY(-2px) rotate(135deg);
+}
+#climbBody {
+  padding: 0 10px 10px;
+}
+#climbDescription {
+  margin-bottom: 8px;
+  color: #aac2d8;
+}
+#climb nav,
+#climbSlope,
+#climbChoice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#climbSlope {
+  margin-bottom: 4px;
+}
+#climbBody button {
+  flex: 1;
+  background: #213143;
+  border-radius: 4px;
+  font-size: 12px;
+  height: 26px;
+  padding: 0 6px;
+}
+#climb nav button {
+  flex-basis: 29%;
+}
+#climbBody button:enabled:hover {
+  background: #31485d;
+}
+#climbBody button[aria-pressed="true"],
+#climbBody button[aria-current] {
+  color: var(--mint);
+  background: #193e3f;
+}
+#climb table {
+  width: 100%;
+  text-align: right;
+  border-collapse: separate;
+  border-spacing: 0 3px;
+  padding-top: 4px;
+  font-size: 11px;
+}
+#climb th {
+  padding: 0 6px;
+  font-weight: 500;
+}
+#climb th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+#climb td {
+  width: 32%;
+  padding: 3px 6px;
+  font: 12px var(--mono);
+  color: #afbed0;
+}
+#climb th:nth-child(2),
+#climb .active:nth-child(2) {
+  color: var(--left);
+}
+#climb th:nth-child(3),
+#climb .active:nth-child(3) {
+  color: var(--right);
+}
+#climb .active {
+  background: #203543;
+  border-radius: 4px;
+}
+#climb .overlap,
+#climbSummary.warning {
+  color: #ff9d88;
+}
+#climbHint {
+  color: #9bafc2;
+  font-size: 11px;
+  margin: 3px 0 9px;
+}
+#climbSummary {
+  margin-top: 9px;
+  border-top: 1px solid #304153;
+  padding-top: 7px;
+  color: #c4d6e8;
+  font-size: 11px;
+}
+@media (max-height: 795px) {
+  #climbDescription {
+    margin-bottom: 4px;
+  }
+  #climbHint {
+    margin: 0 0 5px;
+  }
+  #climbSummary {
+    margin-top: 6px;
+    padding-top: 5px;
+  }
+}
+@media (max-width: 1110px) {
+  #climb {
+    top: 55px;
+    right: 11px;
+  }
+}
+@media (max-width: 700px) {
+  #climb {
+    top: 44px;
+    right: 8px;
+    max-height: calc(100% - 90px);
+  }
+}
+#meters small {
+  font: inherit;
+}
+@container (max-width: 549px) {
+  #climb {
+    width: 174px;
+  }
+  #climbBody {
+    padding-inline: 6px;
+  }
+  #climbBody button {
+    padding-inline: 3px;
+    font-size: 11px;
+  }
+  #climb th,
+  #climb td {
+    padding-inline: 2px;
+    font-size: 11px;
+  }
+  #climbHint,
+  #climbDescription {
+    font-size: 10px;
+  }
+}

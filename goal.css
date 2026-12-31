@@ -1,0 +1,790 @@
+#goal {
+  position: absolute;
+  top: 61px;
+  right: 18px;
+  width: 210px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 122px);
+  overflow: auto;
+  scrollbar-width: thin;
+  border: 1px solid #41556a;
+  border-radius: 8px;
+  background: #101b28ed;
+  font-size: 12px;
+  color: #b2c6d8;
+}
+#goal:has([aria-expanded="false"]) {
+  width: auto;
+}
+#goal > button {
+  height: 31px;
+  width: 100%;
+  gap: 7px;
+  font-size: 12px;
+  color: #e3edf7;
+}
+#goal > button::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid #9eb3c8;
+  border-width: 1px 1px 0 0;
+  transform: translateY(2px) rotate(-45deg);
+}
+#goal [aria-expanded="false"]::after {
+  transform: translateY(-2px) rotate(135deg);
+}
+#goal svg {
+  width: 16px;
+  height: 16px;
+  color: var(--mint);
+}
+#goalState {
+  margin-left: auto;
+  color: #a7bccf;
+  font-size: 11px;
+  font-weight: 500;
+}
+#goal.airborne,
+#goal.near {
+  border-color: #45bda4;
+}
+#goal.airborne #goalState,
+#goal.airborne #goalCrossing b,
+#goal #goalJumpDistance b,
+#goal.near #goalState,
+#goalCompact {
+  color: var(--mint);
+}
+#goalCompact {
+  font: 12px var(--mono);
+}
+#goal [aria-expanded="false"] small,
+#goal [aria-expanded="true"] #goalCompact {
+  display: none;
+}
+#goal small {
+  font: 11px var(--mono);
+  color: #a7bccf;
+}
+#goalBody {
+  padding: 0 9px 7px;
+}
+#goalGait,
+#exploreVariants,
+#arenaViews {
+  display: flex;
+  margin-bottom: 7px;
+  padding: 2px;
+  border-radius: 6px;
+  background: #0a141f;
+}
+#goalGait button,
+#exploreVariants button,
+#arenaViews button {
+  flex: 1;
+  padding: 0;
+  height: 25px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #9eb3c8;
+}
+#goalGait button:hover,
+#exploreVariants button:hover,
+#arenaViews button:hover {
+  color: #e3edf7;
+}
+#goalGait button[aria-pressed="true"],
+#exploreVariants button[aria-pressed="true"],
+#arenaViews button[aria-pressed="true"] {
+  color: var(--mint);
+  background: #193e40;
+}
+#goal.selecting #goalBody > div,
+#goal.selecting nav {
+  display: none;
+}
+#goal.arena #goalHint {
+  padding: 5px 0;
+}
+#goal.arena #goalBody > div:not([hidden]) {
+  padding-block: 1px;
+}
+#goal.arena nav {
+  margin-top: 4px;
+}
+#arenaZones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 7px;
+}
+#arenaZones button {
+  height: 25px;
+  padding: 0 2px;
+  border-radius: 4px;
+  background: #213346;
+  color: #d4e1ef;
+  font-size: 12px;
+}
+#arenaZones button:hover,
+#arenaZones button:focus-visible {
+  background: #2b4859;
+  color: var(--mint);
+}
+#arenaZones button[aria-pressed="true"] {
+  color: #ffd270;
+  background: #3f3828;
+  box-shadow: inset 0 0 0 1px #846935;
+}
+#arenaActions,
+#arenaPending,
+#arenaRoute {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#arenaActions {
+  margin-bottom: 7px;
+}
+#arenaActions button,
+#arenaRoute button,
+#arenaCancel {
+  height: 23px;
+  padding: 0 6px;
+  font-size: 11px;
+  border-radius: 4px;
+}
+#arenaActions button {
+  flex: 1;
+  border: 1px solid #334b5d;
+}
+#arenaHub {
+  color: var(--mint);
+}
+#arenaPending {
+  justify-content: space-between;
+  color: var(--mint);
+  margin: 4px 0;
+  font-size: 11px;
+}
+#arenaCancel {
+  border: 1px solid #3f566b;
+}
+#arenaRoute {
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  counter-reset: leg;
+}
+#arenaRoute button {
+  flex: 1;
+  background: #1a2939;
+  color: #b4c7da;
+  counter-increment: leg;
+  gap: 5px;
+}
+#arenaRoute button::before {
+  content: counter(leg);
+  font-family: var(--mono);
+}
+#arenaRoute button[aria-current],
+#arenaRoute button:hover:enabled {
+  color: var(--mint);
+  background: #193e40;
+  box-shadow: inset 0 0 0 1px #36786b;
+}
+#arenaRoute button:disabled {
+  opacity: 1;
+}
+#goal.queued [aria-expanded="false"] #goalTitle {
+  display: none;
+}
+#arena-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#arena-labels button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  height: 24px;
+  padding: 0 7px;
+  gap: 5px;
+  color: #aeefdf;
+  background: #0c1c26ed;
+  border: 1px solid #437d78;
+  box-shadow: 0 1px 5px #07142155;
+  font-size: 12px;
+}
+#arena-labels button::before {
+  content: "";
+  height: 5px;
+  width: 5px;
+  background: var(--mint);
+  border-radius: 50%;
+}
+#arena-labels button:is(:hover, :focus-visible, .hot) {
+  background: #164541;
+  color: #e4fff9;
+  border-color: var(--mint);
+}
+#arena-labels button[aria-pressed="true"] {
+  color: #ffda87;
+  border-color: #ebbd62;
+  background: #372d1bee;
+}
+#arena-labels button[data-pending],
+#arenaZones button.queued {
+  color: #e2bcff;
+  border-color: #d4a4ff;
+  background: #302442ee;
+}
+#arena-labels button[data-pending]::before,
+#arena-labels button[aria-pressed="true"]::before {
+  background: currentColor;
+}
+@container (max-width: 510px) {
+  #arena-labels button {
+    height: 20px;
+    padding: 0 5px;
+    gap: 4px;
+    font-size: 11px;
+  }
+}
+#goal form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 5px;
+}
+#goal label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-left: 5px;
+  background: #0d1721;
+  border: 1px solid #43586e;
+  border-radius: 5px;
+  font: 11px var(--mono);
+}
+#goal input {
+  min-width: 0;
+  width: 100%;
+  padding: 4px 4px 4px 3px;
+  border: 0;
+  font: 12px var(--mono);
+  color: var(--ink);
+  background: none;
+  appearance: textfield;
+}
+#goal input::-webkit-inner-spin-button,
+#goal input::-webkit-outer-spin-button {
+  appearance: none;
+}
+#gapControl {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  gap: 4px;
+}
+#goal #gapWidth {
+  width: 46px;
+  text-align: right;
+  color: var(--mint);
+}
+#gapControl span {
+  margin-left: auto;
+  margin-right: 6px;
+  color: #95aac0;
+}
+#acpControl {
+  grid-column: span 2;
+}
+#acpVariants {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+#goal select {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  margin: 0 4px;
+  padding: 0;
+  color: #e4edf7;
+  font: 12px var(--sans, sans-serif);
+  appearance: auto;
+}
+#acpVariants select {
+  font-family: var(--mono);
+  color: var(--mint);
+  text-align: center;
+}
+#goalGo {
+  height: 28px;
+  border-radius: 5px;
+  color: #0a2825;
+  background: var(--mint);
+  font-size: 12px;
+  font-weight: 600;
+}
+#goalGo:hover {
+  background: #85ecd3;
+}
+#goalHint {
+  font-size: 11px;
+  padding: 5px 0 7px;
+}
+#goalHint.error {
+  color: #ff9988;
+}
+#goalBody > div:not([hidden]) {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 2px 0;
+}
+#goalBody b {
+  font: 12px var(--mono);
+  color: #e4edf7;
+}
+#goalJumpDistance {
+  font-size: 11px;
+}
+#goalBody .remaining {
+  border-top: 1px solid #304153;
+  padding-top: 5px;
+}
+#goalBody #goalDistance {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--mint);
+}
+@media (max-width: 1110px) {
+  #goal {
+    top: 55px;
+    right: 11px;
+  }
+}
+@media (max-width: 700px) {
+  #goal {
+    top: 44px;
+    right: 8px;
+    max-height: calc(100% - 90px);
+  }
+}
+
+#goal nav {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+#goal nav button {
+  font-size: 11px;
+  height: 26px;
+  padding: 0;
+  flex: 1;
+  color: #c5d9ea;
+  border-radius: 4px;
+  background: #233548;
+}
+#goal nav button[aria-current],
+#goal nav button:hover:enabled {
+  color: var(--mint);
+  background: #193e40;
+}
+#goal nav button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#acpReport:not([hidden]) {
+  display: block;
+  text-align: right;
+  font-size: 11px;
+  color: var(--mint);
+  text-decoration: none;
+  margin-top: 6px;
+}
+#acpReport:hover {
+  text-decoration: underline;
+}
+
+#footTarget[data-side="0"] span {
+  color: #87c3ff;
+}
+#footTarget[data-side="1"] span {
+  color: #ffb575;
+}
+#footTarget span {
+  font-size: 11px;
+  font-weight: 600;
+}
+#stairLoads {
+  font-size: 11px;
+}
+#stairLoads span {
+  max-width: 144px;
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  font-size: 11px;
+  color: #99aec3;
+}
+#stairLoads button {
+  border-radius: 4px;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  background: #233548;
+  font-size: 11px;
+}
+#stairLoads button[data-side="0"] {
+  color: #87c3ff;
+  background: #193a58;
+}
+#stairLoads button[data-side="1"] {
+  color: #ffb575;
+  background: #4a3324;
+}
+#stairLoads button:hover {
+  outline: 1px solid var(--mint);
+}
+#footingLegend {
+  display: flex;
+  pointer-events: auto;
+  padding: 2px;
+  background: #0e1923e6;
+  border: 1px solid #445469;
+  border-radius: 6px;
+}
+#footingLegend button {
+  border-radius: 4px;
+  height: 24px;
+  padding: 0 7px;
+  gap: 5px;
+  font-size: 11px;
+  color: #e3edf7;
+}
+#footingLegend button[aria-pressed="false"] {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+#footingLegend i {
+  width: 13px;
+  height: 7px;
+  border-radius: 3px 5px 5px 3px;
+}
+#patches i {
+  border: 1px solid var(--mint);
+  border-radius: 2px;
+  background: #32dcaf44;
+}
+#footingLegend .left {
+  background: #73baff;
+}
+#footingLegend .right {
+  background: #ffad62;
+  margin-left: 3px;
+}
+#footingLegend .next {
+  border: 2px solid white;
+  margin-left: 3px;
+}
+#actualSteps i {
+  border: 1px solid #a6bbce;
+}
+#stage:has(#footingLegend:not([hidden])) #notice {
+  bottom: 55px;
+}
+#meters:not(.descent) .descent-only {
+  display: none;
+}
+#meters.descent {
+  display: flex;
+  container-type: inline-size;
+}
+#meters.descent > div {
+  flex: 1;
+  padding-left: clamp(5px, 2cqw, 20px);
+}
+#meters.descent p {
+  display: flex;
+  gap: 3px;
+}
+#meters.descent b {
+  font-size: clamp(14px, 3cqw, 26px);
+}
+@container (max-width: 630px) {
+  #meters.descent .auxiliary {
+    display: none;
+  }
+  #meters.descent span {
+    font-size: clamp(10px, 3cqw, 12px);
+  }
+}
+@container (max-width: 550px) {
+  .scene-base:has(#footingLegend:not([hidden])) #axes {
+    display: none;
+  }
+  #footingLegend button {
+    gap: 3px;
+    padding: 0 4px;
+  }
+}
+@container (max-width: 410px) {
+  #goal:not(.explore):has(#footTarget:not([hidden])) [aria-expanded="false"] #goalTitle {
+    display: none;
+  }
+  #actualSteps {
+    display: none;
+  }
+  .scene-base:has(#footingLegend:not([hidden])) .phase {
+    font-size: 11px;
+    padding: 6px;
+    white-space: nowrap;
+  }
+}
+@container (max-width: 370px) {
+  #goal:not(.queued):has(#footTarget:not([hidden])) #goalCompact {
+    display: none;
+  }
+}
+
+#goal.explore #arenaZones button {
+  min-width: 0;
+  font-size: 11px;
+}
+#goal.explore #arenaZones button span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#goal.explore #arenaRoute button {
+  flex: 1 1 auto;
+  min-width: 22px;
+  gap: 3px;
+  padding-inline: 4px;
+}
+#goal.explore #arenaRoute {
+  max-height: 54px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#goal.explore #arenaPending {
+  color: #e2bcff;
+}
+#surveyRail {
+  position: absolute;
+  inset: 61px auto 55px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: clamp(196px, 28%, 232px);
+  max-width: calc(100% - 28px);
+  pointer-events: none;
+  gap: 7px;
+}
+#surveyRail #depth,
+#survey {
+  position: static;
+  max-height: none;
+  max-width: none;
+  width: 100%;
+  min-height: 33px;
+  pointer-events: auto;
+}
+#surveyRail #depth:has([aria-expanded="false"]),
+#survey:has([aria-expanded="false"]) {
+  width: auto;
+  flex-shrink: 0;
+}
+#survey {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #41556a;
+  border-radius: 8px;
+  background: #101b28ed;
+  color: #b2c6d8;
+  font-size: 12px;
+}
+#survey button {
+  flex: none;
+  height: 31px;
+  width: 100%;
+  color: #e3edf7;
+  gap: 8px;
+}
+#survey button svg {
+  width: 15px;
+  height: 15px;
+  color: var(--mint);
+}
+#survey button::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid #9eb3c8;
+  border-width: 1px 1px 0 0;
+  transform: translateY(2px) rotate(-45deg);
+}
+#survey [aria-expanded="false"]::after {
+  transform: translateY(-2px) rotate(135deg);
+}
+#survey [aria-expanded="false"] output {
+  display: none;
+}
+#survey output {
+  margin-left: auto;
+  font: 11px var(--mono);
+  color: #a7bccf;
+}
+#surveyBody {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 9px 7px;
+}
+#surveyArea {
+  position: relative;
+  height: 196px;
+  overflow: hidden;
+  background: #0a141f;
+  border-radius: 3px;
+}
+#surveyArea canvas,
+#surveyArea svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+#surveyArea canvas {
+  width: 100%;
+  height: 100%;
+}
+#surveyKey {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: #b2c6d8;
+  font-size: 11px;
+  padding-top: 5px;
+}
+#surveyKey i {
+  width: 33%;
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #5082dd, #35b29d, #efbe63);
+}
+#surveyKey span {
+  color: var(--mint);
+  margin-left: auto;
+}
+@media (max-width: 1110px) {
+  #surveyRail {
+    top: 55px;
+    left: 14px;
+  }
+}
+@media (max-width: 700px) {
+  #surveyRail {
+    inset: 44px auto 44px 9px;
+  }
+}
+@container (max-width: 510px) {
+  #survey {
+    max-width: clamp(124px, 38cqw, 180px);
+  }
+  #survey button {
+    gap: 4px;
+    padding: 0 5px;
+  }
+  #survey button svg {
+    display: none;
+  }
+  #survey output {
+    font-size: 10px;
+  }
+  #surveyBody {
+    padding-inline: 6px;
+  }
+}
+@container (max-width: 360px) {
+  #survey output {
+    display: none;
+  }
+  #surveyKey i {
+    width: 21%;
+  }
+}
+@container (max-width: 420px) {
+  #goal.explore [aria-expanded="false"] #goalCompact {
+    display: none;
+  }
+  #goal.explore.queued [aria-expanded="false"] #goalCompact {
+    display: block;
+  }
+}
+
+@container (min-width: 760px) {
+  #stage:has(#goal.explore.short #goalBody:not([hidden])) #axes {
+    margin-right: 217px;
+  }
+}
+@container (max-width: 760px) {
+  #stage:has(#goal.explore.short #goalBody:not([hidden])) #axes {
+    display: none;
+  }
+}
+#stage:has(#goal.explore.short) #footingLegend button {
+  gap: 3px;
+  padding-inline: 4px;
+}
+#goal.explore.short > button {
+  height: 26px;
+}
+#goal.explore.short #exploreVariants,
+#goal.explore.short #arenaViews {
+  display: inline-flex;
+  width: calc(50% - 2px);
+  margin: 0 0 4px;
+  vertical-align: top;
+}
+#goal.explore.short #exploreVariants button,
+#goal.explore.short #arenaViews button,
+#goal.explore.short #arenaZones button,
+#goal.explore.short #arenaActions button,
+#goal.explore.short #arenaRoute button,
+#goal.explore.short nav button {
+  height: 20px;
+  font-size: 11px;
+}
+#goal.explore.short #arenaViews button {
+  font-size: 0;
+}
+#goal.explore.short #arenaViews button::after {
+  font-size: 11px;
+  content: "全景";
+}
+#goal.explore.short #arenaViews [data-view="oblique"]::after {
+  content: "跟随";
+}
+#goal.explore.short #arenaActions,
+#goal.explore.short #arenaZones,
+#goal.explore.short #arenaRoute {
+  margin-bottom: 4px;
+  gap: 2px;
+}
+#goal.explore.short #goalHint {
+  padding: 3px 0;
+}
+#goal.explore.short #goalBody > div:not([hidden]) {
+  padding-block: 0;
+}
+#goal.explore.short #goalGo {
+  height: 23px;
+}
+#goal.explore.short input {
+  padding-block: 2px;
+}

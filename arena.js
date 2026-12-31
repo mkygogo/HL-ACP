@@ -1,0 +1,281 @@
+import * as THREE from "three";
+import { arenaZone } from "./goal.js";
+
+// Use a longer camera boom for the map so raised platforms do not crowd out
+// lower ones. Its projection is also used for pointer picking.
+export const MAP_DISTANCE = 16;
+
+export function arenaBounds(blocks) {
+  const bounds = new THREE.Box2();
+  for (const b of blocks) {
+    if (b.kind === "ground") continue;
+    const scale = MAP_DISTANCE / (MAP_DISTANCE - b.z);
+    const dx = Math.abs(b.c) * b.hx + Math.abs(b.s) * b.hy;
+    const dy = Math.abs(b.s) * b.hx + Math.abs(b.c) * b.hy;
+    for (const sign of [-1, 1]) {
+      bounds.expandByPoint(new THREE.Vector2(b.x + sign * dx, b.y + sign * dy).multiplyScalar(scale));
+    }
+  }
+  const center = bounds.getCenter(new THREE.Vector2());
+  const size = bounds.getSize(new THREE.Vector2());
+  return { center, size };
+}
+
+function gutters(w, h, explore) {
+  const panel = w >= 670 && h >= 420 ? 230 : 0;
+  const map = explore && w >= 760 && h >= 420 ? 20 + THREE.MathUtils.clamp(w * 0.28, 196, 232) : 0;
+  return { map, panel };
+}
+
+export function frameArena(camera, bounds, w, h, explore) {
+  const { map, panel } = gutters(w, h, explore);
+  const top = explore ? 58 : panel ? 83 : Math.min(79, h * 0.25);
+  const bottom = h >= 400 ? 46 : 28;
+  // Reserve room for the terrain labels, including on short split screens.
+  const usableHeight = Math.max(h * 0.46, h - top - bottom - 32);
+  const usableWidth = Math.max(w * (map ? 0.25 : 0.5), w - map - panel - (explore ? 93 : 54));
+  const metresPerPixel = Math.max(bounds.size.y / usableHeight, bounds.size.x / usableWidth);
+  camera.setViewOffset(w, h, (panel - map) / 2, (bottom - top) / 2, w, h);
+  return (2 * MAP_DISTANCE * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / (h * metresPerPixel);
+}
+
+// The textured planes show the selectable areas, not extra collision shapes.
+// Reuse their materials when replacing a run or switching to another goal.
+function areaMaterial(color, opacity) {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 160;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = color;
+  ctx.globalAlpha = opacity;
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.globalAlpha = 0.82;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 5;
+  ctx.strokeRect(2, 2, 252, 156);
+  ctx.globalAlpha = 1;
+  for (const x of [0, 256]) {
+    for (const y of [0, 160]) {
+      ctx.fillRect(x, y, x ? -34 : 34, y ? -11 : 11);
+      ctx.fillRect(x, y, x ? -11 : 11, y ? -34 : 34);
+    }
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map, transparent: true, fog: false, depthWrite: false });
+}
+
+export function arenaOverlay(host, scene, choose, draw) {
+  const labels = document.createElement("div");
+  labels.id = "arena-labels";
+  labels.hidden = true;
+  host.append(labels);
+  const plane = new THREE.PlaneGeometry(1, 1);
+  const idle = areaMaterial("#4ff6c1", 0.25);
+  const picked = areaMaterial("#ffce6e", 0.32);
+  const queued = areaMaterial("#d4a4ff", 0.42);
+  const hover = areaMaterial("#8affdb", 0.58);
+  const areas = new THREE.Group();
+  const cursor = new THREE.Mesh(
+    new THREE.RingGeometry(0.055, 0.078, 32),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }),
+  );
+  // Match the cyan measured trail, distinct from the gold destination.
+  const departure = new THREE.Mesh(
+    new THREE.RingGeometry(0.065, 0.11, 32),
+    new THREE.MeshBasicMaterial({ color: 0x6ce7f3, fog: false }),
+  );
+  const nextGoal = new THREE.Mesh(
+    departure.geometry,
+    new THREE.MeshBasicMaterial({ color: 0xeacaff, fog: false }),
+  );
+  scene.add(areas, cursor, departure, nextGoal);
+  let arena, highlighted, mapView, nextZone, obstacles;
+  const items = new Map();
+  function configure(data, blocks) {
+    items.clear();
+    areas.clear();
+    labels.replaceChildren();
+    cursor.visible = departure.visible = nextGoal.visible = false;
+    highlighted = mapView = nextZone = undefined;
+    prior.identity();
+    arena = data;
+    labels.hidden = !arena;
+    if (!arena) return;
+    // Use projected support boundaries for tag placement. Avoid obscuring
+    // the narrow bridges and breaks in the terrain, even when zoomed out.
+    obstacles = arena.explore
+      ? blocks
+          .filter((b) => b.kind !== "ground")
+          .map((b) => [
+            new THREE.Vector3(b.x0, b.y - b.width / 2, b.z),
+            new THREE.Vector3(b.x1, b.y + b.width / 2, b.z),
+          ])
+      : [];
+    const origin = arena.origin ?? arena.legs?.[0]?.origin;
+    const source = origin && arenaZone(arena, origin[0], origin[1]);
+    if (origin) departure.position.set(origin[0], origin[1], origin[2] + 0.014);
+    for (const zone of arena.zones) {
+      const active = zone.kind === arena.active;
+      const material = active ? picked : idle;
+      const mesh = new THREE.Mesh(plane, material);
+      mesh.scale.set(zone.length, zone.width, 1);
+      mesh.position.set(zone.x, zone.y, zone.z + 0.009);
+      mesh.rotation.z = zone.yaw;
+      areas.add(mesh);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.kind = zone.kind;
+      let label = zone.label;
+      if (source === zone && !active) {
+        if (!arena.explore) label += " · 起点";
+        else if (!label.endsWith("起点")) label = zone.kind + " 出发";
+      }
+      button.textContent = label;
+      if (arena.explore) button.setAttribute("aria-label", label);
+      button.setAttribute("aria-pressed", String(active));
+      const flat = zone.kind === "flat";
+      // Only offset the first flat goal, when RP1 already stands at (0, 0).
+      button.disabled = true;
+      labels.append(button);
+      const corners = [];
+      for (const x of [-0.5, 0.5])
+        for (const y of [-0.5, 0.5]) corners.push(mesh.localToWorld(new THREE.Vector3(x, y, 0)));
+      items.set(zone.kind, { mesh, material, button, zone, corners, label });
+    }
+  }
+  function pending(point) {
+    if (!arena) return;
+    if (arena.explore) prior.identity();
+    nextZone = point && arenaZone(arena, point.x, point.y);
+    if (nextZone) nextGoal.position.set(point.x, point.y, nextZone.z + 0.017);
+    for (const { zone, button, label } of items.values()) {
+      button.toggleAttribute("data-pending", zone === nextZone);
+      button.textContent =
+        zone === nextZone ? (arena.explore ? zone.kind + " 预选" : zone.label + " · 预选") : label;
+      if (arena.explore) button.setAttribute("aria-label", button.textContent);
+    }
+    refreshZones();
+  }
+  function refreshZones() {
+    departure.visible = mapView && (!!arena.origin || !!arena.legs?.length);
+    nextGoal.visible = mapView && !!nextZone;
+    for (const { zone, mesh, material, button } of items.values()) {
+      const hot = highlighted === zone;
+      mesh.material = hot ? hover : mapView && zone === nextZone && material !== picked ? queued : material;
+      button.classList.toggle("hot", hot);
+      mesh.visible = mapView || highlighted === zone || arena.active === zone.kind;
+    }
+  }
+  function highlight(zone, point) {
+    if (zone === highlighted && !point && !cursor.visible) return false;
+    highlighted = zone;
+    refreshZones();
+    cursor.visible = Boolean(point);
+    if (point) cursor.position.set(point.x, point.y, point.z + 0.013);
+    return true;
+  }
+
+  function selection(hit) {
+    if (!hit || hit.face.normal.z < 0.99) return null;
+    const { x, y, z } = hit.point;
+    const zone = arenaZone(arena, x, y);
+    if (zone && Math.abs(zone.z - z) < 0.03) return { zone, point: hit.point };
+    if (arena.explore) return null;
+    // A click on a beam, tread, stone or board selects that lane's safe
+    // destination. Clicking the pit or a wall never launches a run.
+    const item = items.get(hit.object.userData.lane);
+    return item ? { zone: item.zone } : null;
+  }
+
+  const projected = new THREE.Vector3();
+  const prior = new THREE.Matrix4();
+  const next = new THREE.Matrix4();
+  function explorerLabels(camera, w, h) {
+    const { map, panel } = gutters(w, h, true);
+    function point(p) {
+      projected.copy(p).project(camera);
+      return { x: (w * (1 + projected.x)) / 2, y: (h * (1 - projected.y)) / 2 };
+    }
+    const blocked = obstacles.map(([a, b]) => {
+      const lo = point(a),
+        hi = point(b);
+      return {
+        x: (lo.x + hi.x) / 2,
+        y: (lo.y + hi.y) / 2,
+        rx: Math.abs(hi.x - lo.x) / 2,
+        ry: Math.abs(hi.y - lo.y) / 2,
+      };
+    });
+    // Prefer free space beside each deck. Penalize a tag over another
+    // tag more heavily than a tag slightly overlapping its own platform.
+    const small = h < 420 || w - map - panel < 290;
+    // Even a collapsed map has two controls at the top left.
+    if (!map) blocked.push({ x: 66, y: 68, rx: 66, ry: 68, label: true });
+    const rx = small ? 17 : 32,
+      ry = w <= 510 ? 10 : 12;
+    for (const { mesh, button, zone, corners, label } of items.values()) {
+      const p = point(mesh.position);
+      button.hidden = p.x < 0 || p.x > w || p.y < 0 || p.y > h;
+      if (button.hidden) continue;
+      const r = Math.abs(point(corners[0]).x - p.x);
+      const text = small ? zone.kind : zone === nextZone ? zone.kind + " 预选" : label;
+      if (button.textContent !== text) button.textContent = text;
+      let best,
+        score = Infinity;
+      for (const dx of [-1, 0, 1])
+        for (const dy of [-1, 0, 1]) {
+          if (!dx && !dy) continue;
+          const x = p.x + dx * (r + rx + 4),
+            y = p.y + dy * (r + ry + 4);
+          let cost = dx * dy ? 15 : 0;
+          if (x - rx < map || x + rx > w - panel || y - ry < 52 || y + ry > h - 41) cost += 2000;
+          for (const b of blocked) {
+            const ox = Math.max(0, b.rx + rx - Math.abs(x - b.x));
+            const oy = Math.max(0, b.ry + ry - Math.abs(y - b.y));
+            cost += ox * oy * (b.label ? 30 : 1);
+          }
+          if (cost < score) {
+            score = cost;
+            best = { x, y, rx: rx + 3, ry: ry + 3, label: true };
+          }
+        }
+      blocked.push(best);
+      button.style.transform = `translate(${Math.round(best.x)}px,${Math.round(best.y)}px) translate(-50%,-50%)`;
+    }
+  }
+  function update(camera, map) {
+    const refresh = mapView !== map;
+    if (refresh) {
+      mapView = map;
+      labels.hidden = !map;
+      refreshZones();
+    }
+    if (!map) return;
+    next.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (!refresh && next.equals(prior)) return;
+    prior.copy(next);
+    const w = host.clientWidth,
+      h = host.clientHeight;
+    if (arena.explore) return explorerLabels(camera, w, h);
+    for (const { mesh, button, corners, zone } of items.values()) {
+      const center = projected.copy(mesh.position).project(camera);
+      const screenX = ((1 + center.x) * w) / 2;
+      // Put the central tag opposite the active lane, leaving the robot
+      // visible while it turns and takes its first few steps off the hub.
+      const above = zone.kind === "flat" ? items.get(arena.active)?.zone.y < -0.01 : center.y > -0.25;
+      const visible = Math.abs(center.x) < 1.02 && Math.abs(center.y) < 1.02 && Math.abs(center.z) < 1;
+      button.hidden = !visible;
+      if (!visible) continue;
+      let edge = center.y;
+      for (const corner of corners) {
+        const { y } = projected.copy(corner).project(camera);
+        edge = above ? Math.max(y, edge) : Math.min(y, edge);
+      }
+      const px = THREE.MathUtils.clamp(screenX, 43, w - 43);
+      const py = THREE.MathUtils.clamp(((1 - edge) * h) / 2 + (above ? -16 : 16), 13, h - 13);
+      button.style.transform = `translate(${Math.round(px)}px,${Math.round(py)}px) translate(-50%,-50%)`;
+    }
+  }
+  return { configure, update, pending, highlight, selection };
+}
