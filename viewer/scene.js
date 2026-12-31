@@ -1,7 +1,6 @@
 import * as THREE from "three";
-import { activeLimb } from "./climb.js";
 import { arenaBounds, arenaOverlay, frameArena, MAP_DISTANCE } from "./arena.js";
-import { OrbitControls } from "./OrbitControls.js";
+import { OrbitControls } from "../OrbitControls.js";
 import { buildRobot, poseBody } from "./robot-view.js";
 
 const vec = (...xyz) => new THREE.Vector3(...xyz);
@@ -31,7 +30,7 @@ function floorMap(size, lite) {
 
 async function asset(name, ext) {
   const response = await fetch("./" + name + "." + ext);
-  if (!response.ok) throw Error("无法读取 Motion Viewer 的 RP1 模型");
+  if (!response.ok) throw Error("Could not load the RP1 model");
   return ext === "json" ? response.json() : response.arrayBuffer();
 }
 
@@ -48,7 +47,7 @@ function routeLegs(arena, goal) {
   );
 }
 
-// The instantACP boxes include overlapping stair blocks and rotated landings.
+// The ACP boxes include overlapping stair blocks and rotated landings.
 // Use their actual horizontal extents for the marks, route and camera profile.
 function acpLayout(course, goal) {
   const blocks = course.boxes.map(({ x0, x1, y = 0, width, yaw = 0, ...rest }) => ({
@@ -226,7 +225,7 @@ function courseTerrain(scene, ground, lite) {
     edge.raycast = () => {};
     group.add(edge);
   }
-  function configure({ stairs, jump, course, goal, climb }, sameWorld) {
+  function configure({ stairs, jump, course, goal }, sameWorld) {
     if (sameWorld) {
       acp.route = routeLegs(course.arena, goal).map(acp.projectLeg);
       return;
@@ -237,21 +236,8 @@ function courseTerrain(scene, ground, lite) {
     gap = null;
     acp = null;
     ground.position.z = 0;
-    // The ladder fixture has a finite launch platform at z=0.
-    ground.visible = climb?.kind !== "ladder";
-    if (climb) {
-      for (const { pos, quat, size, type } of climb.boxes) {
-        const mesh =
-          type === "cylinder"
-            ? new THREE.Mesh(bar, [stripe, caution, caution])
-            : new THREE.Mesh(box, [concrete, concrete, wall, wall, deck, wall]);
-        mesh.position.fromArray(pos);
-        mesh.quaternion.set(quat[1], quat[2], quat[3], quat[0]).normalize();
-        mesh.scale.fromArray(size);
-        mesh.castShadow = mesh.receiveShadow = true;
-        group.add(mesh);
-      }
-    } else if (course?.acp || course?.arena) {
+    ground.visible = true;
+    if (course?.acp || course?.arena) {
       ground.position.z = course.bottom;
       acp = acpLayout(course, goal);
       const rims = [];
@@ -687,28 +673,7 @@ export async function createScene(host) {
   const [spec, buffer] = await Promise.all([asset(model, "json"), asset(model, "mesh")]);
   const robot = buildRobot(spec, buffer, scene, false);
   const feet = ["left", "right"].map((side) => robot.bodies.find((b) => b.name === side + "_ankle_roll_link"));
-  const limbs = ["ankle_roll", "wrist", "knee"].flatMap((part) =>
-    ["left", "right"].map((side, index) => {
-      const link = robot.bodies.find((body) => body.name === side + "_" + part + "_link");
-      return link.children
-        .filter((mesh) => mesh.isMesh)
-        .map((mesh) => ({ mesh, base: mesh.material.color.clone(), tint: new THREE.Color(color[index]) }));
-    }),
-  );
-  let contactValues,
-    marksEnabled = true;
-  function highlight(values) {
-    contactValues = values;
-    limbs.forEach((links, i) => {
-      const active = values && marksEnabled && activeLimb(climb.physics, values[i]);
-      // Tint the measured link only. The knee link includes the shank.
-      for (const { mesh, base, tint } of links) {
-        mesh.material.color.copy(active ? tint : base);
-        mesh.material.emissive.copy(tint);
-        mesh.material.emissiveIntensity = active ? 0.22 : 0;
-      }
-    });
-  }
+  let marksEnabled = true;
   const q = new Float32Array(spec.nq);
   robot.bodies[0].traverse((part) => {
     if (!part.isMesh) return;
@@ -772,7 +737,6 @@ export async function createScene(host) {
     cameraX = 0,
     cameraY = 0,
     cameraZ = 0,
-    climb,
     swayWindow = 1,
     mapping = [],
     preset = "oblique",
@@ -800,7 +764,7 @@ export async function createScene(host) {
     return x + 0.22 * approachWidth(x);
   }
   function targetAt(x, y) {
-    if (climb) return vec(x + (preset === "front" ? 0 : 0.14), y, cameraZ + 0.04);
+
     if (course?.arena) {
       if (preset === "top") {
         const { center } = terrain.acp.overview;
@@ -845,9 +809,7 @@ export async function createScene(host) {
   // Shift the projection for these views, including when raycasting clicks.
   function reservePanel() {
     const { clientWidth: w, clientHeight: h } = host;
-    if (climb && !document.getElementById("climbBody").hidden) {
-      camera.setViewOffset(w, h, w < 550 ? 84 : 108, 0, w, h);
-    } else if (course && !course.arena && preset === "top" && w >= 620 && h >= 345) {
+    if (course && !course.arena && preset === "top" && w >= 620 && h >= 345) {
       camera.setViewOffset(w, h, 0, -0.18 * h, w, h);
     } else if (!course && goal && w >= 560 && h >= 365) {
       camera.setViewOffset(w, h, 115, 0, w, h);
@@ -858,12 +820,7 @@ export async function createScene(host) {
   function frameRoute(x) {
     const wide = approachWidth(x);
     let zoom = 1 / (1 + 0.46 * wide + (jumping ? 0.08 : 0));
-    if (climb) {
-      const available =
-        camera.aspect * (1 - 2 * (camera.view?.enabled ? camera.view.offsetX / camera.view.width : 0));
-      const height = Math.max(preset === "side" ? 2.1 : 2.35, 1.7 / available);
-      zoom = (2 * goalDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / height;
-    } else if (course?.arena && preset === "top") {
+    if (course?.arena && preset === "top") {
       zoom = frameArena(camera, terrain.acp.overview, host.clientWidth, host.clientHeight, course.arena.explore);
     } else if (course) {
       // Oblique and side views follow the robot. Top is a fixed overview
@@ -926,8 +883,8 @@ export async function createScene(host) {
           ? [-0.5, -1, 0.42]
           : [0.59, -1, 0.36];
     offset.set(...{ oblique, front: [1, 0, 0.18], side: [0, -1, 0.14], top: [0, -0.001, 1] }[preset]).normalize();
-    if (climb && preset === "oblique") offset.set(-0.37, -1, 0.31).normalize();
-    else if (stairs && preset === "oblique") offset.set(down ? 0.62 : -0.62, -1, 0.89).normalize();
+
+    if (stairs && preset === "oblique") offset.set(down ? 0.62 : -0.62, -1, 0.89).normalize();
     else if (footprints && preset === "oblique") offset.set(-0.94, -0.87, 1.03).normalize();
     else if (course && preset === "oblique") offset.set(-0.43, -1, 0.47).normalize();
     else if (!course && goal && preset !== "top") {
@@ -986,7 +943,7 @@ export async function createScene(host) {
     controls.target.copy(targetAt(cameraX, cameraY));
     camera.position
       .copy(controls.target)
-      .addScaledVector(offset, mapView ? MAP_DISTANCE : goal || climb ? goalDistance : distance);
+      .addScaledVector(offset, mapView ? MAP_DISTANCE : goal ? goalDistance : distance);
     controls.update();
   }
   function resize() {
@@ -1002,7 +959,7 @@ export async function createScene(host) {
       controls.target.add(delta);
       camera.position.add(delta);
     }
-    if (goal || climb) frameRoute(root.x);
+    if (goal) frameRoute(root.x);
     camera.updateProjectionMatrix();
     distance = Math.max(3.18, 2.32 / camera.aspect);
     draw();
@@ -1028,30 +985,8 @@ export async function createScene(host) {
   }
   resize();
   new ResizeObserver(resize).observe(host);
-  new ResizeObserver(() => {
-    if (!climb || !ready) return;
-    reservePanel();
-    frameRoute(root.x);
-    draw();
-  }).observe(document.getElementById("climb"));
   setView(preset);
   const canvas = renderer.domElement;
-  // The torso can rise several metres without crossing a horizontal
-  // tread. Smooth only the camera and use recorded time for deterministic seeks.
-  function trackAscent(frames, index) {
-    const prior = targetAt(cameraX, cameraY);
-    const start = Math.max(0, index - Math.round(0.22 / frameTime));
-    const target = vec();
-    for (let i = start; i <= index; i++) {
-      const q = frames[i].q;
-      target.x += q[0];
-      target.y += q[1];
-      target.z += q[2];
-    }
-    target.divideScalar(index - start + 1);
-    cameraZ = target.z;
-    track(target.x, target.y, prior);
-  }
   function track(x, y, previous) {
     if (following) {
       if (!goal) frameRoute(x);
@@ -1187,9 +1122,9 @@ export async function createScene(host) {
     cameraX = arena?.origin?.[0] ?? 0;
     cameraY = arena?.origin?.[1] ?? 0;
     cameraZ = 0;
-    climb = meta.climb;
-    marks.visible = !climb && marksEnabled;
-    if (contactValues) highlight(null);
+
+    marks.visible = marksEnabled;
+
     if (arena && !course?.arena) lastPreset = preset;
     if (arena && !sameRoute && !prior) preset = arena.active ? "oblique" : "top";
     else if (!arena && course?.arena) preset = lastPreset;
@@ -1223,7 +1158,7 @@ export async function createScene(host) {
     approachEdge = meta.version === "approach" ? meta.stairs[0].x0 : null;
     mapping = robot.hinges.map(({ qadr, name }) => {
       const src = meta.joints.indexOf(name);
-      if (src < 0 && !name.startsWith("head_")) throw Error("关节不匹配 " + name);
+      if (src < 0 && !name.startsWith("head_")) throw Error("Unknown joint " + name);
       return [qadr, src < 0 ? -1 : 7 + src];
     });
     ready = false;
@@ -1255,21 +1190,18 @@ export async function createScene(host) {
     }
     const x = leg ? f.q[0] * heading.x + f.q[1] * heading.y : f.q[0];
     const height = terrain.elevation(x, leg ?? undefined);
-    if (climb) {
-      trackAscent(frames, index);
-      highlight(f.climb.values);
-    } else if (leg?.rolling) rollingTarget(frames, index, previous);
+    if (leg?.rolling) rollingTarget(frames, index, previous);
     else track(x, course ? lateral(frames, index) : f.q[1], previous);
     if (leg && course?.arena?.legs && following && preset !== "top") turnCamera();
     root.fromArray(f.q);
     if (goal) navigation.update(frames, index, Math.hypot(root.x - goal.x, root.y - goal.y));
     footing?.update(planning ? f.course.footing : undefined);
-    key.position.set(root.x + 3, (goal || climb ? root.y : 0) - 4, 6 + (climb ? root.z - 0.75 : 0));
+    key.position.set(root.x + 3, (goal ? root.y : 0) - 4, 6 + 0);
     key.target.position.copy(root);
-    light.position.set(root.x + 0.35, (goal || climb ? root.y : 0) - 0.14, climb ? root.z + 1.15 : 1.9 + height);
+    light.position.set(root.x + 0.35, (goal ? root.y : 0) - 0.14, 1.9 + height);
     force.visible = pushed;
     if (pushed) force.position.set(root.x, root.y + 0.65, root.z);
-    for (let side = 0; !climb && side < 2; side++) {
+    for (let side = 0; side < 2; side++) {
       const [x, y] = f.sole[side];
       const pad = pads[side],
         loaded = f.normal[side] > 20;
@@ -1321,8 +1253,8 @@ export async function createScene(host) {
     },
     marks(on) {
       marksEnabled = on;
-      marks.visible = !climb && on;
-      if (climb) highlight(contactValues);
+      marks.visible = on;
+
       draw();
     },
     patches(on) {

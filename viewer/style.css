@@ -1135,3 +1135,28 @@ main { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
   #experiments select { max-width: 38vw; }
   #modelSource { display:none; }
 }
+
+.scenario { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 500; }
+.scenario span { padding: 3px 7px; background: #183936; color: var(--mint); border-radius: 4px; font: 600 12px var(--mono); }
+@media (max-width: 700px) {
+  .scenario { font-size: 12px; gap: 6px; }
+  .scenario span { font-size: 11px; padding: 2px 4px; }
+  #rerun span { display: none; }
+  #rerun i { display: flex; }
+  #meters span { font-size: 10px; }
+  #meters p, #meters small { font-size: 10px; }
+  .lanes span { font-size: 10px; }
+  #goal.explore { top: 44px; }
+}
+@media (max-width: 375px) {
+  header { padding-inline: 6px; gap: 4px; }
+  .scenario, .brand { font-size: 11px; }
+  #meters > div { padding-inline: 3px; }
+}
+.total { white-space: nowrap; }
+@media (max-width: 375px) {
+  .rate { padding-inline: 5px; }
+  .rate select { width: 45px; }
+  .transport .icon:not(#play) { width: 26px; }
+  footer { padding-inline: 7px; }
+}

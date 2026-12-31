@@ -1,19 +1,17 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <title>HL-ACP · RP1 Motion Viewer</title>
+    <title>HL-ACP · High Platform Detour | RP1 Motion Viewer</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="jump.css" />
-    <link rel="stylesheet" href="climb.css" />
-    <link rel="stylesheet" href="goal.css" />
+    <link rel="stylesheet" href="viewer/style.css" />
+    <link rel="stylesheet" href="viewer/goal.css" />
     <script type="importmap">
       { "imports": { "three": "./three.module.js" } }
     </script>
-    <script type="module" src="app.js"></script>
+    <script type="module" src="viewer/app.js"></script>
   </head>
   <body>
     <header>
@@ -25,76 +23,18 @@
         HL-ACP
       </div>
       <span class="divider"></span>
-      <h1>Motion Viewer · 动作回放</h1>
+      <h1>Motion Viewer</h1>
       <div class="grow"></div>
-      <label class="selectbox" id="experiments"
-        ><i data-icon="layers"></i>
-        <select id="mode" aria-label="仿真实验">
-          <option value="demo">平地变速 · 200 Hz</option>
-          <optgroup label="instantACP 地形">
-            <option value="explore">深度建图 · 绕行高台</option>
-            <option value="explore-2">深度建图 · 直达高台</option>
-            <option value="arena">测试场 · 平衡木</option>
-            <option value="stair_steps">交替上楼 · 20 cm</option>
-            <option value="stair_steps-down">交替下楼 · 20 cm</option>
-            <option value="footholds">落脚规划 · 踏脚石</option>
-            <option value="footholds-beam">落脚规划 · 平衡木</option>
-            <option value="footholds-pallets">落脚规划 · 间隔木板</option>
-            <option value="acp">instantACP · 拟人步态</option>
-            <option value="acp_classic">instantACP · 原版步态</option>
-          </optgroup>
-          <optgroup label="手脚协同攀爬">
-            <option value="mantle">高台攀爬 · 运动学参考</option>
-            <option value="mantle_test">高台攀爬 · 物理仿真</option>
-            <option id="ladderFit" value="ladder">斜梯 58° · 运动学参考</option>
-            <option id="ladderTest" value="ladder_test">斜梯 58° · 物理仿真</option>
-          </optgroup>
-          <optgroup label="综合穿越 · 拟人步态">
-            <option value="course_natural">拟人综合 · 深度导航</option>
-            <option value="course_shift_natural">拟人综合 · 楼梯前移</option>
-            <option value="course18_natural">拟人综合 · 默认 18 cm</option>
-          </optgroup>
-          <optgroup label="综合穿越 · 原版步态">
-            <option value="course">综合穿越 · 深度导航</option>
-            <option value="course_shift">楼梯前移 · 默认 9 cm</option>
-            <option value="course18">自适应跨沟 · 默认 18 cm</option>
-          </optgroup>
-          <optgroup label="平地导航">
-            <option value="natural">平地导航 · 拟人步态</option>
-            <option value="natural-straight">拟人步态 · 直行 4 m</option>
-            <option value="goal">平地导航 · 原版步态</option>
-            <option value="goal-straight">原版步态 · 直行 4 m</option>
-          </optgroup>
-          <option value="approach10">平地接楼梯 · 10 cm</option>
-          <option value="approach12">平地接楼梯 · 12 cm</option>
-          <option value="down5">深度下楼 · 3 × 5 cm</option>
-          <option value="down8">深度下楼 · 3 × 8 cm</option>
-          <option value="down10">深度下楼 · 3 × 10 cm</option>
-          <option value="jump">双脚原地跳</option>
-          <option value="gap">跳过沟槽 · 宽 12 cm</option>
-          <option value="bar">跳过低栏 · 高 4 cm</option>
-          <option value="stairs">深度上楼 · 3 × 5 cm</option>
-          <option value="stairs8">深度上楼 · 3 × 8 cm</option>
-          <option value="stairs10">深度上楼 · 3 × 10 cm</option>
-          <option value="stairs12">深度上楼 · 3 × 12 cm</option>
-          <option value="stairs10_old">原版对照 · 3 × 10 cm</option>
-          <option value="stairs12_old">原版对照 · 3 × 12 cm</option>
-          <option value="stairs_known">已知尺寸 · 3 × 5 cm</option>
-          <option value="stairs_flat">平地策略 · 3 × 5 cm</option>
-          <option value="pd_ramp">渐进换重 · 50 Hz PD</option>
-          <option value="push">侧向推力 · 30 N</option>
-          <option value="failure">高速越限 · 0.65 m/s</option></select
-        ><i data-icon="down"></i>
-      </label>
-      <button id="rerun" class="primary" title="从头播放当前动作">
-        <i data-icon="refresh"></i><span id="rerunLabel">重播</span>
+      <div class="scenario"><span>ACP</span> High Platform Detour</div>
+      <button id="rerun" aria-label="Replay" class="primary" title="Replay from the start">
+        <i data-icon="refresh"></i><span id="rerunLabel">Replay</span>
       </button>
-      <button id="help" class="icon" title="操作说明与快捷键" aria-label="操作说明与快捷键">
+      <button id="help" class="icon" title="Controls and shortcuts" aria-label="Controls and shortcuts">
         <i data-icon="help"></i>
       </button>
     </header>
     <main>
-      <section id="view" aria-label="RP1 三维仿真">
+      <section id="view" aria-label="RP1 simulation replay">
         <div id="stage">
           <div id="world"></div>
           <div class="scene-tools">
@@ -103,89 +43,54 @@
             <div class="tools">
               <label class="picker"
                 ><i data-icon="camera"></i
-                ><select id="angle" aria-label="视角">
-                  <option value="oblique">斜视</option>
-                  <option value="side">侧视</option>
-                  <option value="front">正视</option>
-                  <option value="top">俯视</option></select
+                ><select id="angle" aria-label="Camera view">
+                  <option value="oblique">Oblique</option>
+                  <option value="side">Side</option>
+                  <option value="front">Front</option>
+                  <option value="top">Top</option></select
                 ><i data-icon="down"></i
               ></label>
-              <button class="icon" id="marks" aria-label="足迹" title="显示承重区和足迹" aria-pressed="true">
+              <button class="icon" id="marks" aria-label="Footprints" title="Show contacts and footprints" aria-pressed="true">
                 <i data-icon="foot"></i>
               </button>
-              <button class="icon" id="track" aria-label="跟随机器人" title="相机跟随机器人" aria-pressed="true">
+              <button class="icon" id="track" aria-label="Follow robot" title="Follow the robot with the camera" aria-pressed="true">
                 <i data-icon="track"></i>
               </button>
-              <button class="icon" id="reset" aria-label="重置相机" title="重置相机">
+              <button class="icon" id="reset" aria-label="Reset camera" title="Reset camera">
                 <i data-icon="home"></i>
               </button>
             </div>
           </div>
-          <div id="loading"><span class="loader"></span><span>正在加载 RP1</span></div>
-          <aside id="climb" hidden>
-            <button id="climbToggle" aria-expanded="true" aria-controls="climbBody">
-              <svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true">
-                <path d="M3 19 8 1m4 18 5-18M7 4h9M6 8h9M5 12h9M4 16h9"/>
-              </svg>
-              <span id="climbTitle"></span><span id="climbSource"></span>
-            </button>
-            <div id="climbBody">
-              <p id="climbDescription"></p>
-              <div id="climbSlope" role="group" aria-label="斜梯倾角" hidden></div>
-              <div id="climbChoice" role="group" aria-label="攀爬轨迹">
-                <button data-track="fit">运动学参考</button><button data-track="test">物理仿真</button>
-              </div>
-              <table aria-label="攀爬接触状态">
-                <thead><tr><th id="climbUnits"></th><th scope="col">左侧</th><th scope="col">右侧</th></tr></thead>
-                <tbody>
-                  <tr><th scope="row">脚掌</th><td></td><td></td></tr>
-                  <tr><th scope="row">手腕</th><td></td><td></td></tr>
-                  <tr><th scope="row">膝盖</th><td></td><td></td></tr>
-                </tbody>
-              </table>
-              <p id="climbHint"></p>
-              <nav aria-label="攀爬阶段"></nav>
-              <p id="climbSummary" hidden></p>
-            </div>
-          </aside>
+          <div id="loading"><span class="loader"></span><span>Loading RP1…</span></div>
           <div id="notice" hidden></div>
           <div class="scene-base">
-            <div class="phase"><i></i><span id="phase">站立</span></div>
-            <div id="footingLegend" role="group" aria-label="落脚图层" hidden>
-              <button id="patches" aria-pressed="true" title="显示深度识别的支撑面"><i></i>支撑面</button>
-              <button id="steps" aria-pressed="true" title="显示计划脚印，白框标出当前目标">
-                <i class="left"></i>左脚<i class="right"></i>右脚<i class="next"></i>当前
+            <div class="phase"><i></i><span id="phase">Standing</span></div>
+            <div id="footingLegend" role="group" aria-label="Footstep overlays" hidden>
+              <button id="patches" aria-pressed="true" title="Show surfaces detected by the depth camera"><i></i>Surfaces</button>
+              <button id="steps" aria-pressed="true" title="Show planned steps. The white outline marks the next target.">
+                <i class="left"></i>Left<i class="right"></i>Right<i class="next"></i>Next
               </button>
-              <button id="actualSteps" aria-pressed="true" title="显示实测的承重区和足迹"><i></i>实测</button>
+              <button id="actualSteps" aria-pressed="true" title="Show measured contacts and footprints"><i></i>Contacts</button>
             </div>
-            <span id="forceEvent" hidden>横向推力 −30 N</span>
             <div class="grow"></div>
             <canvas id="axes" width="152" height="140" aria-hidden="true"></canvas>
           </div>
         </div>
         <div id="meters">
           <div class="auxiliary">
-            <span id="targetLabel">指令速度</span>
+            <span id="targetLabel">Target speed</span>
             <p><b id="target">0.00</b> <small id="targetUnit">m/s</small></p>
           </div>
           <div>
-            <span id="speedLabel">实际速度</span>
+            <span id="speedLabel">Forward speed</span>
             <p><b id="actual">0.00</b> m/s</p>
           </div>
-          <div class="descent-only" title="脚掌相对水平面的俯仰角，正值表示脚跟抬高。双脚着地时取承重较大的一侧。">
-            <span id="heelLabel">抬跟角</span>
-            <p><b id="heelPitch">—</b> °</p>
-          </div>
-          <div class="descent-only" title="骨盆相对承重侧脚踝的水平距离，正值表示骨盆在脚踝前方。">
-            <span id="pelvisLabel">骨盆−脚踝</span>
-            <p><b id="pelvisOffset">—</b> cm</p>
-          </div>
           <div class="auxiliary">
-            <span id="distanceLabel">前进距离</span>
+            <span id="distanceLabel">Distance from A</span>
             <p><b id="distance">0.00</b> m</p>
           </div>
-          <div id="effortBox" title="本帧各路电机请求力矩相对上限的最大比例">
-            <span id="effortLabel">力矩占比</span>
+          <div id="effortBox" title="Highest requested motor torque as a percentage of its limit">
+            <span id="effortLabel">Torque use</span>
             <p><b id="effort">0.0</b> <small id="effortUnit">%</small></p>
           </div>
         </div>
@@ -193,21 +98,21 @@
     </main>
     <footer>
       <div class="transport">
-        <button id="start" class="icon" title="回到起点  Home" aria-label="回到起点">
+        <button id="start" class="icon" title="Go to start  Home" aria-label="Go to start">
           <i data-icon="start"></i>
         </button>
-        <button id="prev" class="icon" title="上一帧  ←" aria-label="上一帧">
+        <button id="prev" class="icon" title="Previous frame  ←" aria-label="Previous frame">
           <i data-icon="prev"></i>
         </button>
-        <button id="play" class="icon" aria-label="播放"><i data-icon="play"></i></button>
-        <button id="next" class="icon" title="下一帧  →" aria-label="下一帧">
+        <button id="play" class="icon" aria-label="Play"><i data-icon="play"></i></button>
+        <button id="next" class="icon" title="Next frame  →" aria-label="Next frame">
           <i data-icon="next"></i>
         </button>
-        <button id="loop" class="icon" title="循环播放" aria-label="循环播放" aria-pressed="true">
+        <button id="loop" class="icon" title="Loop playback" aria-label="Loop playback" aria-pressed="true">
           <i data-icon="loop"></i>
         </button>
         <label class="picker rate"
-          ><select id="rate" aria-label="播放速度">
+          ><select id="rate" aria-label="Playback speed">
             <option value=".05">0.05×</option>
             <option value=".1">0.1×</option>
             <option value=".25">0.25×</option>
@@ -218,18 +123,18 @@
           ><i data-icon="down"></i
         ></label>
         <span class="divider"></span><strong id="clock" class="mono">0.000</strong
-        ><span class="total mono">/ <span id="duration">12.000</span> s</span>
+        ><span class="total mono">/ <span id="duration">—</span> s</span>
         <div class="grow"></div>
-        <span id="status">准备中</span>
-        <span class="divider"></span><span id="frame" class="mono">帧 0</span>
+        <span id="status">Loading</span>
+        <span class="divider"></span><span id="frame" class="mono">Frame 0</span>
       </div>
       <div class="timeline">
         <div class="lanes">
-          <span class="label" id="signalLabel">足底载荷</span>
-          <span class="left"><span id="leftLabel">左脚</span> <b id="leftForce"></b></span>
-          <span class="right"><span id="rightLabel">右脚</span> <b id="rightForce"></b></span>
+          <span class="label" id="signalLabel">Foot force</span>
+          <span class="left"><span id="leftLabel">Left</span> <b id="leftForce"></b></span>
+          <span class="right"><span id="rightLabel">Right</span> <b id="rightForce"></b></span>
         </div>
-        <div id="scrub" role="slider" aria-label="仿真时间" tabindex="0" aria-valuemin="0">
+        <div id="scrub" role="slider" aria-label="Replay time" tabindex="0" aria-valuemin="0">
           <canvas id="waves"></canvas>
           <div id="cursor"></div>
           <div id="tooltip" hidden></div>
@@ -238,15 +143,14 @@
     </footer>
     <dialog id="instructions">
       <div class="bar">
-        <h2>如何查看策略执行</h2>
+        <h2>High Platform Detour</h2>
         <div class="grow"></div>
-        <button class="icon" aria-label="关闭"><i data-icon="close"></i></button>
+        <button class="icon" aria-label="Close"><i data-icon="close"></i></button>
       </div>
-      <p>用顶部菜单切换 RP1 实验。本站播放预先计算的 MuJoCo 轨迹和运动学参考，目标与地形采用固定样例。</p>
-      <p>拖动旋转视角，滚轮缩放，右键平移。用相机菜单切换侧视、俯视和跟随视角。</p>
-      <p>空格播放或暂停，左右方向键逐帧移动，Home / End 跳到首帧或末帧。点击或拖动下方曲线可定位到对应姿态。</p>
-      <p>行走时曲线显示两脚载荷。攀爬时曲线显示左右腕的竖直力或几何间隙。负间隙表示几何穿入。点击阶段名称可查看关键帧。</p>
-      <p>部分对照实验会提前终止，最后一帧保留了原始测试结果。</p>
+      <p>RP1 takes a detour from A to the high platform at G. This replay uses recorded MuJoCo data. Select a numbered route segment to jump to that part of the walk.</p>
+      <p>Drag to orbit, scroll to zoom, or right-drag to pan. Choose Overview to see the route from above and Follow to return to the robot.</p>
+      <p>The elevation map shows terrain measured by the depth camera. The arrow tracks RP1, the yellow ring marks the goal, and the dashed line shows the planned path.</p>
+      <p>Press Space to play or pause. Use the left and right arrows to step through frames, or drag the foot force chart to seek. Home and End jump to the first and last frames.</p>
     </dialog>
   </body>
 </html>

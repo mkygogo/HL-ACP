@@ -112,21 +112,21 @@ export class SurveyMap {
     rail.id = "surveyRail";
     rail.hidden = true;
     rail.innerHTML = `
-      <aside id="survey" aria-label="深度建图">
+      <aside id="survey" aria-label="Elevation map">
         <button type="button" aria-expanded="true" aria-controls="surveyBody">
           <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round">
             <path d="M1.5 4 6 2l6 2 4.5-2v12L12 16l-6-2-4.5 2zM6 2v12m6-10v12"/>
-          </svg>深度建图<output></output>
+          </svg>Elevation map<output></output>
         </button>
         <div id="surveyBody">
-          <div id="surveyArea" title="箭头是 RP1 的估计位置，黄圈是目标，白色虚线是本次规划。深色网格尚未探测。">
-            <canvas aria-label="由深度观测生成的高程地图，X 向右，Y 向上"></canvas>
+          <div id="surveyArea" title="The arrow tracks RP1. The yellow ring marks the goal and the dashed line shows the planned route.">
+            <canvas aria-label="Measured elevations. X points right and Y points up."></canvas>
             <svg aria-hidden="true" width="20" height="20" viewBox="-10 -10 20 20" hidden>
               <path d="M9 0 -7 -7 -4 0 -7 7z" fill="#fff" stroke="#071824" stroke-width="1.8" stroke-linejoin="round"/>
             </svg>
           </div>
-          <div id="surveyKey" title="感知高度从 −1 m 到 +1 m，每格按深度图实测高度着色">
-            低<i></i>高<span></span>
+          <div id="surveyKey" title="Measured elevation from −1 m to +1 m">
+            Low<i></i>High<span></span>
           </div>
         </div>
       </aside>`;
@@ -198,14 +198,14 @@ export class SurveyMap {
   draw() {
     if (!this.visible || this.rail.hidden) return;
     const data = this.survey;
-    this.count.textContent = data ? `${data.explored.toLocaleString("zh-CN")} 格` : "";
-    let note = "等待扫描";
+    this.count.textContent = data ? `${data.explored.toLocaleString("en-US")} cells` : "";
+    let note = "Scanning…";
     if (data) {
-      if (!this.goal) note = "已扫描";
-      else if (this.arrival) note = "到达补扫";
-      else if (!data.path.length) note = "暂无通路";
-      else if (this.rolling) note = "连续行走";
-      else note = data.frontier ? "探索中" : "已规划";
+      if (!this.goal) note = "Mapped";
+      else if (this.arrival) note = "Final scan";
+      else if (!data.path.length) note = "No path yet";
+      else if (this.rolling) note = "Walking";
+      else note = data.frontier ? "Exploring" : "Planned";
     }
     this.note.textContent = note;
     this.project = data ? drawSurvey(this.canvas, data, this.origin, this.goal, this.rolling) : null;

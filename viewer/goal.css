@@ -765,10 +765,10 @@
 }
 #goal.explore.short #arenaViews button::after {
   font-size: 11px;
-  content: "全景";
+  content: "Overview";
 }
 #goal.explore.short #arenaViews [data-view="oblique"]::after {
-  content: "跟随";
+  content: "Follow";
 }
 #goal.explore.short #arenaActions,
 #goal.explore.short #arenaZones,
@@ -787,4 +787,23 @@
 }
 #goal.explore.short input {
   padding-block: 2px;
+}
+
+#goal.explore { width: 248px; }
+#goal.explore.short #arenaViews { width: 100%; }
+#goal.explore #arenaRoute { flex-wrap: nowrap; }
+#goal.explore #arenaRoute button { flex: 1 1 0; }
+#goal.explore #arenaRoute button[aria-current] { flex: 3 1 0; }
+#goal.explore:has([aria-expanded="false"]) { width: auto; }
+@container (max-width: 590px) {
+  #goalState, #goalCompact, #survey output { display: none; }
+  #goal.explore:has([aria-expanded="true"]) { z-index: 3; }
+  #surveyRail:has([aria-expanded="true"]) { z-index: 4; }
+  #survey { max-width: 100%; }
+  #footingLegend button { padding-inline: 3px; font-size: 10px; }
+}
+@container (max-width: 860px) {
+  #survey button { gap: 4px; padding-inline: 6px; }
+  #survey button svg { flex-shrink: 0; }
+  #survey output { font-size: 10px; }
 }

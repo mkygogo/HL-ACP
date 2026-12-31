@@ -128,8 +128,8 @@ export function arenaOverlay(host, scene, choose, draw) {
       button.dataset.kind = zone.kind;
       let label = zone.label;
       if (source === zone && !active) {
-        if (!arena.explore) label += " · 起点";
-        else if (!label.endsWith("起点")) label = zone.kind + " 出发";
+        if (!arena.explore) label += " · Start";
+        else if (!label.endsWith("Start")) label = zone.kind + " Start";
       }
       button.textContent = label;
       if (arena.explore) button.setAttribute("aria-label", label);
@@ -152,7 +152,7 @@ export function arenaOverlay(host, scene, choose, draw) {
     for (const { zone, button, label } of items.values()) {
       button.toggleAttribute("data-pending", zone === nextZone);
       button.textContent =
-        zone === nextZone ? (arena.explore ? zone.kind + " 预选" : zone.label + " · 预选") : label;
+        zone === nextZone ? (arena.explore ? zone.kind + " Queued" : zone.label + " · Queued") : label;
       if (arena.explore) button.setAttribute("aria-label", button.textContent);
     }
     refreshZones();
@@ -219,7 +219,7 @@ export function arenaOverlay(host, scene, choose, draw) {
       button.hidden = p.x < 0 || p.x > w || p.y < 0 || p.y > h;
       if (button.hidden) continue;
       const r = Math.abs(point(corners[0]).x - p.x);
-      const text = small ? zone.kind : zone === nextZone ? zone.kind + " 预选" : label;
+      const text = small ? zone.kind : zone === nextZone ? zone.kind + " Queued" : label;
       if (button.textContent !== text) button.textContent = text;
       let best,
         score = Infinity;

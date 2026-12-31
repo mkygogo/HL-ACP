@@ -25,7 +25,7 @@ function buildRobot(spec, buffer, parent, transparent) {
   for (const part of spec.parts) {
     const vertBytes = part.nvert * 12;
     const faceBytes = part.nface * 12;
-    if (cursor + vertBytes + faceBytes > bytes.length) throw new Error(`${part.name} 超出网格文件`);
+    if (cursor + vertBytes + faceBytes > bytes.length) throw new Error(`${part.name} exceeds mesh bounds`);
     const positions = new Float32Array(bytes.slice(cursor, cursor + vertBytes).buffer);
     cursor += vertBytes;
     const indices = new Uint32Array(bytes.slice(cursor, cursor + faceBytes).buffer);

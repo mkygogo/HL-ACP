@@ -1,7 +1,4 @@
 import { GoalPanel, crossingStep } from "./goal.js";
-import { JumpPanel } from "./jump.js";
-import { climbView, isClimb, timelineValues } from "./climb.js";
-import { ankleView } from "./ankle.js";
 import { depthView } from "./depth.js";
 import { createScene } from "./scene.js";
 const $ = (id) => document.getElementById(id);
@@ -35,65 +32,11 @@ function icon(node, name) {
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="' + fill + '" d="' + icons[name] + '"/></svg>';
 }
 document.querySelectorAll("i[data-icon]").forEach((node) => icon(node, node.dataset.icon));
-const depth = depthView(seek);
-const ankle = ankleView(seek);
-const jump = new JumpPanel(seekTime);
-const climb = climbView(seekTime, (selection) => {
-  $("mode").value = selection;
-  run();
-});
-const isArena = name => name === "arena" || name === "explore";
-function selectReplay(key) {
-  $("mode").value = key;
-  run();
-}
-function switchGait(gait) {
-  const natural = gait === "natural";
-  if (mode.startsWith("course")) {
-    selectReplay(mode.replace(/_natural$/, "") + (natural ? "_natural" : ""));
-  } else if (mode.startsWith("acp")) {
-    selectReplay(natural ? "acp" : "acp_classic");
-  } else {
-    const suffix = $("mode").value.endsWith("-straight") ? "-straight" : "";
-    selectReplay((natural ? "natural" : "goal") + suffix);
-  }
-}
-const goalPanel = new GoalPanel(switchGait, seekTime);
-goalPanel.onVariant = variant => selectReplay(variant ? "explore-2" : "explore");
-
+const depth = depthView();
+const goalPanel = new GoalPanel(seekTime);
 const phases = {
-  crouch: "屈膝下蹲",
-  load: "前倾蓄力",
-  drive: "蹬地起跳",
-  tuck: "屈膝收腿",
-  absorb: "落地缓冲",
-  recover: "恢复站姿",
-  stand: "双脚站立",
-  prepare: "起步准备",
-  transfer: "重心转移",
-  left: "左脚摆动",
-  right: "右脚摆动",
-  settle: "收步换重",
-};
-const routeLabels = { walk: "平地", align: "调步", climb: "上楼", done: "顶层", stop: "停步" };
-const failureLabels = {
-  no_support: "未找到可行落脚点",
-  no_route: "未探测到可行通路",
-  joint_speed: "关节速度越限",
-  joint_angle: "关节角度越限",
-  joint_limit: "关节角度越限",
-  lost_support: "失去支撑",
-  support_sequence: "换撑或站稳未通过",
-  torque: "力矩超限",
-  wbc_torque: "全身控制力矩超限",
-  body_contact: "碰到侧墙或发生身体接触",
-  posture: "身体姿态超出允许范围",
-  landings: "未按地形顺序落脚",
-  obstacle: "碰到障碍物或落入沟底",
-  target: "未在目标范围内停稳",
-  stop: "未能双脚站稳",
-  gap: "未能完整跨沟",
-  slip: "脚底滑移过大",
+  stand: "Standing", prepare: "Preparing", transfer: "Weight shift",
+  left: "Left swing", right: "Right swing", settle: "Settling",
 };
 const colors = ["#50daba", "#f8b674"];
 const scrub = $("scrub"),
@@ -119,8 +62,7 @@ let scene,
   meta,
   frames = [],
   row,
-  request,
-  mode;
+  request;
 let ready = false,
   playing = false,
   loop = true,
@@ -150,7 +92,7 @@ function countFrame(now) {
   if (now - fpsStart < 1200) return;
   const fps = Math.round((1000 * fpsCount) / (now - fpsStart));
   if (fps < 30 && Number($("rate").value) >= 1) scene.reduceQuality();
-  set("fps", ($("world").dataset.quality === "lite" ? "轻量 · " : "") + fps + " FPS");
+  set("fps", ($("world").dataset.quality === "lite" ? "Lite · " : "") + fps + " FPS");
   fpsStart = now;
   fpsCount = 0;
 }
@@ -160,21 +102,21 @@ function playback(on) {
   resetFps();
   lastTime = performance.now();
   position = index;
-  const label = on ? "暂停" : "播放";
+  const label = on ? "Pause" : "Play";
   $("play").setAttribute("aria-label", label);
-  $("play").title = label + "  空格";
+  $("play").title = label + "  Space";
   icon($("play").firstElementChild, on ? "pause" : "play");
   status();
 }
 function status() {
   const done = row && index === frames.length - 1;
-  let state = row ? "播放中" : "加载中";
-  if (!ready) state = "加载中";
-  else if (done) state = meta.climb && !meta.climb.physics ? "参考回放结束" : row.passed ? "仿真结束" : "仿真终止";
-  else if (!playing) state = "已暂停";
-  else if (buffering) state = "缓冲中";
+  let state = "Playing";
+  if (!ready) state = "Loading";
+  else if (done) state = row.passed ? "Complete" : "Stopped";
+  else if (!playing) state = "Paused";
+  else if (buffering) state = "Buffering";
   set("status", state);
-  const style = done && !row.passed && (!meta.climb || meta.climb.physics) ? "warn" : playing ? "live" : "";
+  const style = done && !row.passed ? "warn" : playing ? "live" : "";
   if ($("status").className !== style) $("status").className = style;
 }
 
@@ -204,16 +146,7 @@ function drawTimeline() {
     ctx.fillRect(Math.min(w - 1, x), h * 0.235, 1, h * 0.75);
   }
   const xAt = (i) => ((i * meta.dt) / duration) * w;
-  // Both traces use the same scale, including signed wrist signals on a climb.
-  const units = meta.climb && !meta.climb.physics ? "mm" : "N";
-  $("waves").title =
-    (meta.climb ? "双腕" : "双脚载荷") +
-    "共用量程 " +
-    Math.floor(loadMin) +
-    " 至 " +
-    Math.ceil(loadScale) +
-    " " +
-    units;
+  $("waves").title = `Foot force · 0 to ${Math.ceil(loadScale)} N`;
   for (let j = 0; j < 2; j++) {
     const top = h * (0.31 + j * 0.36),
       bottom = top + h * 0.267;
@@ -229,7 +162,7 @@ function drawTimeline() {
     for (let i = 0; i < frames.length; i++) {
       const f = frames[i],
         x = xAt(i),
-        load = f.climb ? f.climb.values[j + 2] : Math.max(f.normal[j], 0);
+        load = Math.max(f.normal[j], 0);
       const y = toY(load);
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
@@ -255,33 +188,11 @@ function drawTimeline() {
       ctx.fillRect(xAt(i), h * 0.23, 1.5, h * 0.75);
     }
   }
-  if (meta.climb) {
-    ctx.fillStyle = "#d1e4f4bb";
-    for (const mark of meta.climb.marks) ctx.fillRect((mark.t * w) / duration, h * 0.23, 2, h * 0.75);
-  }
-  if (mode === "push") {
-    ctx.fillStyle = "#fd965755";
-    ctx.fillRect((2.15 / duration) * w, h * 0.23, (0.1 / duration) * w, h * 0.75);
-  }
 }
 new ResizeObserver(() => {
   dirty = true;
   nextTimeline = 0;
 }).observe(scrub);
-
-function showDescent(f) {
-  const side = f.normal[0] >= f.normal[1] ? 0 : 1;
-  const pose = f.normal[side] > 20 ? scene.footPose(side) : null;
-  const foot = pose ? (side ? "右" : "左") : "";
-  set("heelLabel", foot + "脚抬跟角");
-  set("pelvisLabel", "骨盆−" + (foot || "脚") + "踝");
-  set("heelPitch", pose ? fixed((pose.pitch * 180) / Math.PI, 1) : "—");
-  const arena = meta.course?.arena;
-  const yaw = arena?.legs?.[f.course.leg ?? 0]?.yaw ?? arena?.yaw ?? 0;
-  const dx = pose && (f.q[0] * Math.cos(yaw) + f.q[1] * Math.sin(yaw) - pose.ankleX) * 100;
-  set("pelvisOffset", pose ? (dx >= 0.05 ? "+" : "") + fixed(dx, 1) : "—");
-  $("heelPitch").style.color = pose ? colors[side] : "";
-}
 
 function show(i) {
   if (!ready) return;
@@ -291,117 +202,38 @@ function show(i) {
   const last = row && index === frames.length - 1;
   set("clock", t.toFixed(3));
   set("duration", meta.last.toFixed(3));
-  set("frame", "帧 " + pad(index) + " / " + pad(Math.round(meta.last / meta.dt)));
+  set("frame", "Frame " + pad(index) + " / " + pad(Math.round(meta.last / meta.dt)));
   $("cursor").style.left = (100 * t) / meta.last + "%";
   scrub.setAttribute("aria-valuenow", t.toFixed(3));
   scrub.setAttribute("aria-valuemax", meta.last);
-  const step = f.route ? f.route.level : f.step;
-  const terrain =
-    step && (!f.route || f.route.state === "climb") ? "第 " + step + " 级" : routeLabels[f.route?.state];
-  const action = crossingStep(f.course) ? "stride" : f.course?.state;
-  const label = {
-    turn: "转向",
-    curve: "弧线转弯",
-    stride: "跨步过沟",
-    survey: "观察地形",
-    walk: "平地",
-    up: "上楼",
-    down: "下楼",
-    jump: "跨沟",
-    goal: "走向目标",
-    done: "到达",
-    stop: "停止",
-  }[action];
-  const section = label && terrain ? label + " · " + terrain : label || terrain;
-  const phase =
-    section && (!f.course?.footing || action === "curve" || action === "stride")
-      ? section + " · " + phases[f.phase]
-      : phases[f.phase];
-  const finish = meta.goal
-    ? "到达目标 · 已停稳"
-    : meta.jump
-      ? "落地停稳"
-      : meta.version === "descend"
-        ? "底层停稳"
-        : meta.stairs
-          ? "顶层停稳"
-          : phase;
-  const surveying = meta.footholds && f.course.state === "survey";
-  const waiting = meta.course?.arena && !meta.course.arena.active;
-  set(
-    "phase",
-    f.climb?.stage ??
-      (waiting
-        ? "等待选点"
-        : last && row.passed
-          ? finish
-          : surveying || f.course?.state === "turn"
-            ? label
-            : f.airborne
-              ? "双脚腾空"
-              : phase),
-  );
+  const state = f.course.state;
+  const phase = state === "survey" ? "Scanning" : state === "turn" ? "Turning"
+    : crossingStep(f.course) ? "Crossing gap" : phases[f.phase] ?? "Walking";
+  set("phase", last && row.passed ? "Goal reached" : phase);
   goalPanel.update(f, last && !row.passed, t);
-  jump.update(f, t);
-  climb.show(f, (frames.length - 1) * meta.dt);
   depth.show(f);
-  ankle.show(f);
   $("phase").parentElement.style.setProperty(
     "--phase",
     f.phase === "right" ? colors[1] : f.phase === "left" ? colors[0] : "#acc6f9",
   );
-  const pushed = mode === "push" && t >= 2.15 && t < 2.25;
-  $("forceEvent").hidden = !pushed;
-  set("target", fixed(f.climb ? f.q[2] : f.cmd));
-  set("actual", fixed(f.nav?.forward ?? f.vx));
-  const axis = f.climb ? 2 : 0;
-  set("distance", fixed(meta.goal ? Math.hypot(f.q[0], f.q[1]) : f.q[axis] - frames[0].q[axis]));
-  if (f.climb && !meta.climb.physics) {
-    const [, , , w, x, y, z] = f.q;
-    set("effort", fixed((Math.asin(clamp(2 * (w * y - x * z), -1, 1)) * 180) / Math.PI, 1));
-  } else set("effort", last && !f.climb ? "—" : fixed(f.ratio * 100, 1));
+  set("target", fixed(f.cmd));
+  set("actual", fixed(f.nav.forward ?? f.vx));
+  set("distance", fixed(Math.hypot(f.q[0], f.q[1])));
+  set("effort", last ? "—" : fixed(f.ratio * 100, 1));
   $("effort").classList.toggle("hot", f.ratio > 1);
-  const signals = timelineValues(f);
-  const reading = (n) => (f.climb ? fixed(n, 1) : Math.round(n) + " N");
-  set("leftForce", reading(signals[0]));
-  set("rightForce", reading(signals[1]));
-  const notice = $("notice");
-  const stopReason = {
-    no_support: "未找到可行落脚点 · 已停步",
-    gap_width: "沟宽超出跳跃范围 · 已在沟前停步",
-    stairs: "观测到的台阶超出可行范围 · 已停步",
-    alignment: "未能对齐边缘 · 已停步",
-    depth: "深度信息不足 · 已停步",
-  }[f.course?.issue];
-  notice.hidden = f.climb
-    ? !meta.climb.physics || !last || row.passed
-    : !stopReason && !(last && !row.passed) && f.ratio <= 1 && !f.riser && !f.strike;
-  if (!notice.hidden)
-    set(
-      "notice",
-      stopReason ??
-        (last
-          ? "仿真终止 · " + (failureLabels[row.reason] || row.reason)
-          : f.strike
-            ? meta.course
-              ? "触碰台阶或沟壁"
-              : "触碰跳跃障碍"
-            : f.riser
-              ? "触碰台阶立面或棱边"
-              : meta.joints[f.maxJoint].replace("_joint", "") + " 力矩超限"),
-    );
+  set("leftForce", Math.round(f.normal[0]) + " N");
+  set("rightForce", Math.round(f.normal[1]) + " N");
+  $("notice").hidden = f.ratio <= 1 && !(last && !row.passed);
+  if (!$("notice").hidden)
+    set("notice", last ? "Simulation stopped" : meta.joints[f.maxJoint].replace("_joint", "") + " torque limit exceeded");
   if (f !== rendered) {
-    scene.update(f, f.prints, pushed, frames, index);
-    const leg = meta.course?.arena?.legs?.[f.course.leg];
-    if (leg) $("meters").classList.toggle("descent", leg.kind === (leg.reverse ? "stairs_up" : "stairs_down"));
-    if ($("meters").classList.contains("descent")) showDescent(f);
+    scene.update(f, f.prints, false, frames, index);
     rendered = f;
   }
   status();
 }
 
 function seekTime(t) {
-  // The previous trip's bookmarks remain visible until the first new pose.
   if (ready) seek(Math.round(t / meta.dt));
 }
 function seek(i) {
@@ -452,7 +284,7 @@ function animate(now) {
     show(next);
   }
   if (row && index === frames.length - 1) {
-    if (loop && (row.passed || (meta.climb && !meta.climb.physics))) {
+    if (loop && row.passed) {
       position = 0;
       show(0);
     } else playback(false);
@@ -473,10 +305,9 @@ function append(batch) {
       // A plan is sampled only when it changes. Share its immutable snapshot
       // with subsequent frames so a seek never shows a future decision.
       if (meta.footholds && prev?.course.leg === frame.course.leg) frame.course.footing ??= prev?.course.footing;
-      if (frame.route) depth.record(frame.route, frames.length);
-      else frame.estimate ??= frames[0]?.estimate;
+
     }
-    frame.sample = frames.length;
+
     frame.prints = [0, 1].map((side) => {
       const recent = prev?.prints?.[side] ?? [];
       if (
@@ -490,9 +321,9 @@ function append(batch) {
       }
       return recent;
     });
-    const values = timelineValues(frame);
+    const values = frame.normal;
     loadScale = Math.max(loadScale, ...values);
-    if (frame.climb) loadMin = Math.min(loadMin, ...values);
+
     frames.push(frame);
   }
   dirty = true;
@@ -503,37 +334,16 @@ function fail(error) {
   playback(false);
   $("loading").hidden = false;
   $("loading").firstElementChild.hidden = true;
-  $("loading").lastElementChild.textContent = "无法启动 · " + error.message;
-  set("status", "加载失败");
+  $("loading").lastElementChild.textContent = "Could not start · " + error.message;
+  set("status", "Load failed");
   console.error(error);
 }
 
 function configureRun() {
   scene.configure(meta, false);
   depth.configure(meta);
-  ankle.configure(meta);
-  jump.setRun(meta);
-  climb.configure(meta);
-  if (meta.climb) loadScale = 1;
   goalPanel.setRun(meta);
   $("footingLegend").hidden = !meta.footholds;
-  $("meters").classList.toggle(
-    "descent",
-    !!meta.stair_steps && (meta.course?.acp?.kind ?? meta.course?.arena?.active) === "stairs_down",
-  );
-  set("speedLabel", meta.climb ? "X 轴速度" : meta.goal ? "前向速度" : "实际速度");
-  set(
-    "distanceLabel",
-    meta.climb
-      ? "上升高度"
-      : mode === "explore"
-        ? "距 A 点"
-        : meta.course?.arena
-          ? "距中央"
-          : meta.goal
-            ? "距起点"
-            : "前进距离",
-  );
 }
 
 async function run(startTime = null) {
@@ -549,27 +359,26 @@ async function run(startTime = null) {
   nextTimeline = 0;
   ready = false;
   playback(false);
-  const key = $("mode").value;
-  mode = key.split("-")[0];
+  const key = "explore";
   if (!loopChosen) {
-    loop = !isArena(mode) && !isClimb(mode) && !mode.startsWith("course");
-    $("loop").setAttribute("aria-pressed", String(loop));
+    loop = true;
+    $("loop").setAttribute("aria-pressed", "true");
   }
   const url = new URL(location.href);
   if (startTime == null) url.searchParams.delete("t");
-  url.searchParams.set("mode", key);
+  url.searchParams.delete("mode");
+  url.searchParams.delete("variant");
   history.replaceState(null, "", url);
   $("notice").hidden = true;
   $("loading").hidden = false;
   $("loading").firstElementChild.hidden = false;
-  $("loading").lastElementChild.textContent =
-    isClimb(mode) && !mode.endsWith("_test") ? "正在加载参考动作" : "正在加载 MuJoCo 回放";
+  $("loading").lastElementChild.textContent = "Loading the MuJoCo replay…";
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   try {
-    const response = await fetch("./runs/" + key + ".bin", {signal: id.signal});
+    const response = await fetch("./runs/" + key + ".bin?v=public", { signal: id.signal });
     if (id !== request) return;
-    if (!response.ok) throw Error("回放加载失败 " + response.status);
-    if (!window.DecompressionStream) throw Error("请用新版 Chrome、Edge、Safari 或 Firefox 查看回放");
+    if (!response.ok) throw Error("Replay unavailable " + response.status);
+    if (!window.DecompressionStream) throw Error("Update Chrome, Edge, Safari or Firefox to view the replay");
     const reader = response.body
       .pipeThrough(new DecompressionStream("gzip"))
       .pipeThrough(new TextDecoderStream())
@@ -602,7 +411,7 @@ async function run(startTime = null) {
           // scene remains interactive while the next survey is running.
           if (!frames.length) configureRun();
           append(data.frames);
-          if (mode === "explore" && frames.length * meta.dt > meta.last - 5) meta.last += 30;
+          if (frames.length * meta.dt > meta.last) meta.last += 30;
           if (!ready && startTime === null) {
             ready = true;
             $("loading").hidden = true;
@@ -614,9 +423,6 @@ async function run(startTime = null) {
         } else if (data.type === "end") {
           row = data.row;
           meta.last = row.last_s;
-          ankle.summary(row, meta.dt);
-          jump.summary(row);
-          climb.summary(row);
           goalPanel.summary(row, frames, meta.dt);
           dirty = true;
           nextTimeline = 0;
@@ -637,7 +443,7 @@ async function run(startTime = null) {
         }
       }
     }
-    if (!row) throw Error("回放数据不完整，请刷新重试");
+    if (!row) throw Error("Incomplete replay. Refresh to try again.");
   } catch (error) {
     if (id === request) fail(error);
   }
@@ -742,14 +548,7 @@ async function init() {
       url.searchParams.delete("t");
       history.replaceState(null, "", url);
     };
-    $("mode").onchange = () => run();
     const params = new URLSearchParams(location.search);
-    const scenario = params.get("mode") || "mantle_test";
-    climb.selectSlope(scenario);
-    if ([...$("mode").options].some((o) => o.value === scenario)) $("mode").value = scenario;
-    // Apply a shared starting view only once. Replays retain the user's orbit.
-    const view = params.get("view");
-    if (!isArena(scenario.split("-")[0]) && [...$("angle").options].some((o) => o.value === view)) scene.setView(view);
     const time = parseFloat(params.get("t"));
     await run(Number.isFinite(time) ? time : null);
   } catch (error) {
