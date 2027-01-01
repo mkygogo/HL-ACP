@@ -1,5 +1,8 @@
 import * as THREE from "three";
-import { arenaBounds, arenaOverlay, frameArena, MAP_DISTANCE } from "./arena.js";
+import { contactLayer } from "./contact-layer.js";
+
+import { arenaBounds, arenaOverlay, frameArena, MAP_DISTANCE } from "./arena.js?v=terrain1";
+
 import { OrbitControls } from "../OrbitControls.js";
 import { buildRobot, poseBody } from "./robot-view.js";
 
@@ -156,7 +159,7 @@ function acpLayout(course, goal) {
     floor,
     raised,
     surface,
-    overview: course.arena ? arenaBounds(blocks) : overview,
+    overview: course.arena ? arenaBounds(blocks, course.arena.skills) : overview,
     projectLeg,
     route: routeLegs(course.arena, goal).map(projectLeg),
   };
@@ -182,6 +185,7 @@ function courseTerrain(scene, ground, lite) {
   const wall = material(0x1d2d40),
     pit = material(0x0c1521);
   const deck = material(0x4b6883),
+    summit = material(0x669bd1),
     tread = material(0x415972);
   // The exploration world can have treads and boards along either axis.
   // A single edge pass keeps all horizontal boundaries visible from above.
@@ -199,8 +203,8 @@ function courseTerrain(scene, ground, lite) {
     grade = [],
     acp,
     gap;
-  function block({ x0, x1, y = 0, z, width, yaw = 0, lane, kind }, tint = concrete) {
-    const base = ground.position.z;
+  function block({ x0, x1, y = 0, z, width, yaw = 0, lane, kind, thickness }, tint = concrete) {
+    const base = thickness == null ? ground.position.z : z - thickness;
     const hex = kind === "hub";
     const mesh = new THREE.Mesh(hex ? hub : box, hex ? [wall, deck, wall] : tint);
     mesh.userData.lane = lane;
@@ -225,21 +229,53 @@ function courseTerrain(scene, ground, lite) {
     edge.raycast = () => {};
     group.add(edge);
   }
-  function configure({ stairs, jump, course, goal }, sameWorld) {
+  function fixture(shapes, skill) {
+    // Batch the 26 rungs in all views, including the large practice worlds.
+    const count = shapes.filter((shape) => shape.type === "cylinder").length;
+    const rungs = count && new THREE.InstancedMesh(bar, [stripe, caution, caution], count);
+    const pose = new THREE.Object3D();
+    let index = 0;
+    for (const { pos, quat, size, type } of shapes) {
+      const cylinder = type === "cylinder";
+      const mesh = cylinder ? pose : new THREE.Mesh(box, [concrete, concrete, wall, wall, skill ? summit : deck, wall]);
+      mesh.position.fromArray(pos);
+      mesh.quaternion.set(quat[1], quat[2], quat[3], quat[0]).normalize();
+      mesh.scale.fromArray(size);
+      if (cylinder) {
+        mesh.updateMatrix();
+        rungs.setMatrixAt(index++, mesh.matrix);
+      } else {
+        mesh.userData.skill = skill;
+        mesh.castShadow = mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+    }
+    if (rungs) {
+      rungs.userData.skill = skill;
+      rungs.castShadow = rungs.receiveShadow = true;
+      group.add(rungs);
+    }
+  }
+  function configure({ stairs, jump, course, goal, climb }, sameWorld) {
     if (sameWorld) {
       acp.route = routeLegs(course.arena, goal).map(acp.projectLeg);
       return;
     }
+    for (const mesh of group.children) if (mesh.isInstancedMesh) mesh.dispose();
     group.clear();
     surfaces = [];
     grade = [];
     gap = null;
     acp = null;
     ground.position.z = 0;
-    ground.visible = true;
-    if (course?.acp || course?.arena) {
+    // The ladder fixture has a finite launch platform at z=0.
+    ground.visible = climb?.kind !== "ladder";
+    if (climb) {
+      fixture(climb.boxes);
+    } else if (course?.acp || course?.arena) {
       ground.position.z = course.bottom;
       acp = acpLayout(course, goal);
+      for (const skill of course.arena?.skills ?? []) fixture(skill.boxes, skill.kind);
       const rims = [];
       floorGrid.map.repeat.set(acp.floor.x1 - acp.floor.x0, acp.floor.width);
       for (const step of acp.blocks) {
@@ -518,7 +554,7 @@ function goalOverlay(scene, terrain) {
     }
     trace.geometry.setDrawRange(0, prefix + index + 1);
   }
-  return { configure, update, marker };
+  return { configure, update, marker, ascent(active) { group.visible = !active; } };
 }
 
 // Draw the planner's estimate directly in world coordinates. Do not clip these marks
@@ -665,6 +701,14 @@ export async function createScene(host) {
   renderer.shadowMap.enabled = !lite;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   host.append(renderer.domElement);
+  const contacts = contactLayer(host);
+  let contactFrame, mantleStress, contactView = { plan: true, actual: true, force: true, limb: -1 };
+  document.addEventListener("contactview", (e) => {
+    contactView = e.detail;
+    if (!climb) return;
+    highlight(contactFrame);
+    draw();
+  });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x213041);
   scene.fog = new THREE.FogExp2(0x213041, 0.105);
@@ -673,7 +717,28 @@ export async function createScene(host) {
   const [spec, buffer] = await Promise.all([asset(model, "json"), asset(model, "mesh")]);
   const robot = buildRobot(spec, buffer, scene, false);
   const feet = ["left", "right"].map((side) => robot.bodies.find((b) => b.name === side + "_ankle_roll_link"));
+  const limbs = ["ankle_roll", "wrist", "knee", "elbow"].flatMap((part) =>
+    ["left", "right"].map((side, index) => {
+      const link = robot.bodies.find((body) => body.name === side + "_" + part + "_link");
+      return link.children
+        .filter((mesh) => mesh.isMesh)
+        .map((mesh) => ({ mesh, base: mesh.material.color.clone(), tint: new THREE.Color(color[index]) }));
+    }),
+  );
   let marksEnabled = true;
+  function highlight(frame) {
+    contactFrame = frame;
+    limbs.forEach((links, i) => {
+      const active = frame && marksEnabled && (contactView.limb === -1 || contactView.limb === i)
+        && contactView.actual && frame.actual?.some((c) => c.i === i && c.load && !c.bad);
+      // Tint the measured link only. The knee link includes the shank.
+      for (const { mesh, base, tint } of links) {
+        mesh.material.color.copy(active ? tint : base);
+        mesh.material.emissive.copy(tint);
+        mesh.material.emissiveIntensity = active ? 0.22 : 0;
+      }
+    });
+  }
   const q = new Float32Array(spec.nq);
   robot.bodies[0].traverse((part) => {
     if (!part.isMesh) return;
@@ -737,6 +802,11 @@ export async function createScene(host) {
     cameraX = 0,
     cameraY = 0,
     cameraZ = 0,
+    climb,
+    changePhase = false,
+    climbYaw = 0,
+    climbStart = 0,
+    approachBlend = 1,
     swayWindow = 1,
     mapping = [],
     preset = "oblique",
@@ -764,7 +834,11 @@ export async function createScene(host) {
     return x + 0.22 * approachWidth(x);
   }
   function targetAt(x, y) {
-
+    if (climb && !(course?.arena && preset === "top")) {
+      const lead = preset === "front" ? 0 : 0.14 * approachBlend;
+      const z = THREE.MathUtils.lerp(0.61, cameraZ + 0.04, approachBlend);
+      return vec(x + lead * Math.cos(climbYaw), y + lead * Math.sin(climbYaw), z);
+    }
     if (course?.arena) {
       if (preset === "top") {
         const { center } = terrain.acp.overview;
@@ -807,9 +881,13 @@ export async function createScene(host) {
   }
   // Fixed world views can put either endpoint under the coordinate panel.
   // Shift the projection for these views, including when raycasting clicks.
+
   function reservePanel() {
     const { clientWidth: w, clientHeight: h } = host;
-    if (course && !course.arena && preset === "top" && w >= 620 && h >= 345) {
+    const occupied = document.getElementById("climb").offsetWidth;
+    if (climb && occupied && w > 620 && preset !== "top") {
+      camera.setViewOffset(w, h, (occupied + 16) * approachBlend / 2, 0, w, h);
+    } else if (course && !course.arena && preset === "top" && w >= 620 && h >= 345) {
       camera.setViewOffset(w, h, 0, -0.18 * h, w, h);
     } else if (!course && goal && w >= 560 && h >= 365) {
       camera.setViewOffset(w, h, 115, 0, w, h);
@@ -820,7 +898,14 @@ export async function createScene(host) {
   function frameRoute(x) {
     const wide = approachWidth(x);
     let zoom = 1 / (1 + 0.46 * wide + (jumping ? 0.08 : 0));
-    if (course?.arena && preset === "top") {
+    if (climb && !(course?.arena && preset === "top")) {
+      const available =
+        camera.aspect * (1 - 2 * (camera.view?.enabled ? camera.view.offsetX / camera.view.width : 0));
+      // The high-step view has a second panel on the left. A tighter
+      // horizontal fit keeps the torso and its contact rings legible.
+      const height = Math.max(preset === "side" ? 2.1 : 2.35, 1.7 / available);
+      zoom = (2 * goalDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / height;
+    } else if (course?.arena && preset === "top") {
       zoom = frameArena(camera, terrain.acp.overview, host.clientWidth, host.clientHeight, course.arena.explore);
     } else if (course) {
       // Oblique and side views follow the robot. Top is a fixed overview
@@ -859,6 +944,7 @@ export async function createScene(host) {
       arenaMap.update(camera, preset === "top");
     }
     renderer.render(scene, camera);
+    contacts.draw(camera, climb, contactFrame, contactView, marksEnabled && !(course?.arena && preset === "top"), 0, mantleStress);
     if (lastOrientation.angleTo(camera.quaternion) > 1e-6) {
       compass(camera, axes);
       lastOrientation.copy(camera.quaternion);
@@ -883,17 +969,26 @@ export async function createScene(host) {
           ? [-0.5, -1, 0.42]
           : [0.59, -1, 0.36];
     offset.set(...{ oblique, front: [1, 0, 0.18], side: [0, -1, 0.14], top: [0, -0.001, 1] }[preset]).normalize();
-
-    if (stairs && preset === "oblique") offset.set(down ? 0.62 : -0.62, -1, 0.89).normalize();
+    if (climb && !segment && preset === "oblique") offset.set(-0.37, -1, 0.31).normalize();
+    else if (stairs && preset === "oblique") offset.set(down ? 0.62 : -0.62, -1, 0.89).normalize();
     else if (footprints && preset === "oblique") offset.set(-0.94, -0.87, 1.03).normalize();
     else if (course && preset === "oblique") offset.set(-0.43, -1, 0.47).normalize();
     else if (!course && goal && preset !== "top") {
       if (preset === "oblique") offset.set(0.55, -1, 0.31).normalize();
       offset.applyAxisAngle(camera.up, Math.atan2(goal.y, goal.x));
     }
+    if (climb && !segment && preset !== "top") {
+      // At the foot of the ladder the raised staircase deck lies to the
+      // robot's right. View the approach from the clear side.
+      if (course?.arena && climb.kind === "ladder") offset.y *= -1;
+      offset.applyAxisAngle(camera.up, climbYaw);
+    }
     if (segment && preset !== "top") {
       const c = Math.cos(segment.yaw),
         s = Math.sin(segment.yaw);
+      const entry = course.arena?.skills?.find((station) => station.kind === "ladder")?.approach;
+      if (preset === "oblique" && entry && Math.hypot(segment.goal[0] - entry.x, segment.goal[1] - entry.y) < 0.38)
+        offset.set(-0.37, 1, 0.31).normalize();
       // Look from the opposite side if a raised neighbour would hide the feet.
       if (
         preset === "side" &&
@@ -937,13 +1032,13 @@ export async function createScene(host) {
     offset.copy(leg ? routeOffset() : viewOffset());
     const mapView = course?.arena && preset === "top";
     controls.maxDistance = mapView ? MAP_DISTANCE * 1.7 : 13;
-    scene.fog.density = mapView ? 0.023 : 0.105;
+    scene.fog.density = mapView ? 0.37 / MAP_DISTANCE : 0.105;
     reservePanel();
     frameRoute(root.x);
     controls.target.copy(targetAt(cameraX, cameraY));
     camera.position
       .copy(controls.target)
-      .addScaledVector(offset, mapView ? MAP_DISTANCE : goal ? goalDistance : distance);
+      .addScaledVector(offset, mapView ? MAP_DISTANCE : goal || climb ? goalDistance : distance);
     controls.update();
   }
   function resize() {
@@ -952,6 +1047,7 @@ export async function createScene(host) {
     const oldTarget = ready && course && following ? targetAt(cameraX, cameraY) : null;
     const ratio = lite ? Math.min(1, Math.sqrt(550000 / (w * h))) : Math.min(1.6, devicePixelRatio || 1);
     renderer.setDrawingBufferSize(w, h, ratio);
+    contacts.resize(w, h);
     camera.aspect = w / h;
     reservePanel();
     if (oldTarget) {
@@ -959,7 +1055,7 @@ export async function createScene(host) {
       controls.target.add(delta);
       camera.position.add(delta);
     }
-    if (goal) frameRoute(root.x);
+    if (goal || climb) frameRoute(root.x);
     camera.updateProjectionMatrix();
     distance = Math.max(3.18, 2.32 / camera.aspect);
     draw();
@@ -985,8 +1081,86 @@ export async function createScene(host) {
   }
   resize();
   new ResizeObserver(resize).observe(host);
+  const panelObserver = new ResizeObserver(() => {
+    if (!climb || !ready) return;
+    reservePanel();
+    frameRoute(root.x);
+    draw();
+  });
+  panelObserver.observe(document.getElementById("climb"));
+
   setView(preset);
   const canvas = renderer.domElement;
+  const raycaster = new THREE.Raycaster();
+  const floor = new THREE.Plane(vec(0, 0, 1), 0);
+  function pointer(e) {
+    const bounds = canvas.getBoundingClientRect();
+    const x = (2 * (e.clientX - bounds.left)) / bounds.width - 1;
+    const y = 1 - (2 * (e.clientY - bounds.top)) / bounds.height;
+    raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+    if (course) return raycaster.intersectObjects(terrain.group.children, false)[0];
+    return null;
+  }
+  let tap;
+  canvas.addEventListener("pointerdown", (e) => {
+    tap = goal && !course?.acp && ready && e.isPrimary && e.button === 0 ? e : null;
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (tap && Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) > 4) tap = null;
+    if (course?.arena && ready) {
+      const selected = !e.buttons && arenaMap.selection(pointer(e));
+      canvas.style.cursor = selected ? (selected.point ? "crosshair" : "pointer") : "grab";
+      if (arenaMap.highlight(selected?.zone, selected?.point)) draw();
+    }
+  });
+  canvas.addEventListener("pointerleave", () => {
+    if (course?.arena && arenaMap.highlight()) draw();
+  });
+  canvas.addEventListener("pointercancel", () => (tap = null));
+  canvas.addEventListener("pointerup", (e) => {
+    const start = tap;
+    tap = null;
+    if (!start || start.pointerId !== e.pointerId || !goal || !onGoal) return;
+    if (Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > 4) return;
+    const hit = pointer(e);
+    if (course?.arena) {
+      const selected = arenaMap.selection(hit);
+      if (selected) {
+        const { x, y } = selected.zone.approach ?? selected.zone;
+        onGoal(x, y);
+      }
+    } else if (course) {
+      if (hit?.face.normal.z > 0.99 && terrain.surface(hit.point.x, hit.point.y) != null)
+        onGoal(hit.point.x, hit.point.y);
+    } else {
+      const hit = raycaster.ray.intersectPlane(floor, vec());
+      if (hit) onGoal(hit.x, hit.y);
+    }
+  });
+  // The torso can rise several metres without crossing a horizontal
+  // tread. Smooth only the camera and use recorded time for deterministic seeks.
+  function trackAscent(frames, index) {
+    const prior = targetAt(cameraX, cameraY);
+    const blend = climbStart ? THREE.MathUtils.smoothstep((index - climbStart) * frameTime, 0, 0.65) : 1;
+    if (blend !== approachBlend) {
+      approachBlend = blend;
+      if (preset !== "top") {
+        reservePanel();
+        frameRoute(root.x);
+      }
+    }
+    const start = Math.max(0, index - Math.round(0.22 / frameTime));
+    const target = vec();
+    for (let i = start; i <= index; i++) {
+      const q = frames[i].q;
+      target.x += q[0];
+      target.y += q[1];
+      target.z += q[2];
+    }
+    target.divideScalar(index - start + 1);
+    cameraZ = target.z;
+    track(target.x, target.y, prior);
+  }
   function track(x, y, previous) {
     if (following) {
       if (!goal) frameRoute(x);
@@ -1098,10 +1272,13 @@ export async function createScene(host) {
   }
   function configure(meta, sameWorld) {
     const arena = meta.course?.arena;
+    const sameMantle = ready && !course && climb?.kind === "mantle" && meta.climb?.kind === "mantle";
     // Carry over only the last viewing direction, not the previous trip's
     // chain of legs. The initial selection still opens the tracking view.
     const prior =
-      sameWorld && course.arena.active && leg ? { ...viewLeg(leg), from: null, offset: offset.clone() } : null;
+      sameWorld && course.arena.active && leg && arena.legs?.length
+        ? { ...viewLeg(leg), from: null, offset: offset.clone() }
+        : null;
     const sameRoute =
       ready &&
       planning === Boolean(meta.footholds) &&
@@ -1119,12 +1296,19 @@ export async function createScene(host) {
     // Keep the user's orbit, zoom and pan on repeats. Planning starts
     // with a steeper look down so the individual footprints are legible.
     if (sameRoute) track(0, 0);
-    cameraX = arena?.origin?.[0] ?? 0;
-    cameraY = arena?.origin?.[1] ?? 0;
-    cameraZ = 0;
-
-    marks.visible = marksEnabled;
-
+    if (!sameMantle) {
+      cameraX = arena?.origin?.[0] ?? 0;
+      cameraY = arena?.origin?.[1] ?? 0;
+      cameraZ = 0;
+    }
+    climb = meta.climb;
+    mantleStress = climb?.kind === "mantle" && meta.stress ? { arrow: null } : null;
+    climbYaw = 0;
+    climbStart = 0;
+    approachBlend = 1;
+    changePhase = false;
+    marks.visible = !climb && marksEnabled;
+    if (contactFrame) highlight(null);
     if (arena && !course?.arena) lastPreset = preset;
     if (arena && !sameRoute && !prior) preset = arena.active ? "oblique" : "top";
     else if (!arena && course?.arena) preset = lastPreset;
@@ -1139,7 +1323,7 @@ export async function createScene(host) {
     planning = Boolean(meta.footholds || arena?.explore);
     stairSteps = Boolean(meta.stair_steps);
     if (planning) footing ??= footingOverlay(scene);
-    selectLeg(arena ? terrain.acp.route[0] : null);
+    selectLeg(arena ? terrain.acp.route[0] ?? null : null);
     goal = meta.goal;
     if (prior) {
       orientRoute(prior);
@@ -1152,7 +1336,8 @@ export async function createScene(host) {
       cameraY = leg.rolling ? leg.origin[1] : leg.origin[1] * heading.x - leg.origin[0] * heading.y;
     } else if (arena) heading.set(1, 0, 0);
     else if (goal) heading.set(goal.x, goal.y, 0).normalize();
-    canvas.style.cursor = "grab";
+    canvas.style.cursor = goal && !course?.acp ? "crosshair" : "";
+    tap = null;
     jumping = Boolean(meta.jump);
     descending = meta.stairs?.[0]?.z < 0 || course?.acp?.kind === "stairs_down" || arena?.active === "stairs_down";
     approachEdge = meta.version === "approach" ? meta.stairs[0].x0 : null;
@@ -1162,12 +1347,12 @@ export async function createScene(host) {
       return [qadr, src < 0 ? -1 : 7 + src];
     });
     ready = false;
-    if (!prior) {
+    if (!prior && !sameMantle) {
       root.set(0, 0, 0);
       if (!sameRoute) setView(preset);
     }
   }
-  function update(f, prints, pushed, frames, index) {
+  function update(f, prints, pushN, frames, index) {
     // OrbitControls can emit change while we are rotating between lanes.
     // Draw just once, with the matching robot pose, footprints and trace.
     ready = false;
@@ -1175,8 +1360,8 @@ export async function createScene(host) {
     for (const [to, from] of mapping) q[to] = from < 0 ? 0 : f.q[from];
     poseBody(q, 0, robot.bodies, robot.hinges, robot.rest, spec.nq);
     frameIndex = index;
-    const next = course?.arena ? terrain.acp.route[f.course.leg ?? 0] : null;
-    const previous = next !== leg ? targetAt(cameraX, cameraY) : null;
+    const next = course?.arena && !climb ? terrain.acp.route[f.course.leg ?? 0] : null;
+    const previous = next !== leg && !changePhase ? targetAt(cameraX, cameraY) : null;
     if (next !== leg) selectLeg(next);
     if (leg?.from && leg.enter == null) {
       // Find the recorded entry even when the user seeks straight into a turn.
@@ -1190,18 +1375,37 @@ export async function createScene(host) {
     }
     const x = leg ? f.q[0] * heading.x + f.q[1] * heading.y : f.q[0];
     const height = terrain.elevation(x, leg ?? undefined);
-    if (leg?.rolling) rollingTarget(frames, index, previous);
+    if (climb) {
+      trackAscent(frames, index);
+      highlight(f.climb);
+    } else if (leg?.rolling) rollingTarget(frames, index, previous);
     else track(x, course ? lateral(frames, index) : f.q[1], previous);
-    if (leg && course?.arena?.legs && following && preset !== "top") turnCamera();
     root.fromArray(f.q);
+    if (changePhase) {
+      // Retain the terrain, robot and trace. Only the views change between
+      // a walking leg's local axes and the climbing controller's world pose.
+      changePhase = false;
+      if (following) {
+        if (climb && preset === "top") document.getElementById("angle").value = preset = "oblique";
+        setView(preset);
+      }
+    } else if (leg && course?.arena?.legs && following && preset !== "top") turnCamera();
     if (goal) navigation.update(frames, index, Math.hypot(root.x - goal.x, root.y - goal.y));
-    footing?.update(planning ? f.course.footing : undefined);
-    key.position.set(root.x + 3, (goal ? root.y : 0) - 4, 6 + 0);
+    footing?.update(planning && !climb ? f.course.footing : undefined);
+    key.position.set(root.x + 3, (goal || climb ? root.y : 0) - 4, 6 + (climb ? root.z - 0.75 : 0));
     key.target.position.copy(root);
-    light.position.set(root.x + 0.35, (goal ? root.y : 0) - 0.14, 1.9 + height);
-    force.visible = pushed;
-    if (pushed) force.position.set(root.x, root.y + 0.65, root.z);
-    for (let side = 0; side < 2; side++) {
+    light.position.set(root.x + 0.35, (goal || climb ? root.y : 0) - 0.14, climb ? root.z + 1.15 : 1.9 + height);
+    force.visible = !!pushN && !mantleStress;
+    if (mantleStress) mantleStress.arrow = null;
+    if (pushN) {
+      const direction = Math.sign(pushN);
+      force.setDirection(vec(0, direction, 0));
+      force.position.set(root.x, root.y - direction * 0.65, root.z);
+      // On the high deck the impulse can be occluded by the pelvis or
+      // the deck. Project the same world vector onto the contact layer.
+      if (mantleStress) mantleStress.arrow = { p: force.position.toArray(), f: [0, pushN, 0] };
+    }
+    for (let side = 0; !climb && side < 2; side++) {
       const [x, y] = f.sole[side];
       const pad = pads[side],
         loaded = f.normal[side] > 20;
@@ -1229,6 +1433,17 @@ export async function createScene(host) {
   }
   return {
     configure,
+    ascent(data, start) {
+      ready = false;
+      climb = data;
+      climbYaw = data ? course.arena.skills.find((s) => s.kind === course.arena.skill).yaw : 0;
+      climbStart = data ? start : 0;
+      approachBlend = 1;
+      changePhase = true;
+      marks.visible = !climb && marksEnabled;
+      navigation.ascent(Boolean(climb));
+      if (contactFrame) highlight(null);
+    },
     addLeg(data) {
       const segment = terrain.acp.projectLeg(data);
       orient(segment, terrain.acp.route.at(-1));
@@ -1253,8 +1468,8 @@ export async function createScene(host) {
     },
     marks(on) {
       marksEnabled = on;
-      marks.visible = on;
-
+      marks.visible = !climb && on;
+      if (climb) highlight(contactFrame);
       draw();
     },
     patches(on) {

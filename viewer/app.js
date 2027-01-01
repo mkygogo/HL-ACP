@@ -1,6 +1,6 @@
-import { GoalPanel, crossingStep } from "./goal.js";
+import { GoalPanel, crossingStep, arenaZone } from "./goal.js?v=terrain1";
 import { depthView } from "./depth.js";
-import { createScene } from "./scene.js";
+import { createScene } from "./scene.js?v=terrain1";
 const $ = (id) => document.getElementById(id);
 const icons = {
   down: "M6 9l6 6 6-6",
@@ -34,6 +34,78 @@ function icon(node, name) {
 document.querySelectorAll("i[data-icon]").forEach((node) => icon(node, node.dataset.icon));
 const depth = depthView();
 const goalPanel = new GoalPanel(seekTime);
+const params = new URLSearchParams(location.search);
+const route = $("route");
+const layout = $("layout");
+const requested = { ladder: "J", mantle: "K" }[params.get("skill")] ?? params.get("route");
+route.value = [...route.options].some((option) => option.value === requested) ? requested : "G";
+layout.value = params.get("variant") === "1" ? "1" : "0";
+if (layout.value === "1") route.options[0].text = "G · High Platform";
+const key = route.value + layout.value;
+function selectRoute(destination) {
+  if (destination === "A" || destination + layout.value === key) {
+    $("rerun").click();
+    return;
+  }
+  const url = new URL(location.href);
+  for (const param of ["skill", "t", "mode"]) url.searchParams.delete(param);
+  url.searchParams.set("route", destination);
+  url.searchParams.set("variant", layout.value);
+  location.assign(url);
+}
+route.onchange = layout.onchange = () => selectRoute(route.value);
+window.addEventListener("pageshow", () => {
+  route.value = key[0];
+  layout.value = key[1];
+});
+
+const layers = { plan: true, actual: true, force: true, limb: -1 };
+for (const button of $("layers").children) {
+  button.id = "layer-" + button.dataset.layer;
+  toggle(button.id, (on) => {
+    layers[button.dataset.layer] = on;
+    if ($("marks").getAttribute("aria-pressed") === "false") $("marks").click();
+    document.dispatchEvent(new CustomEvent("contactview", { detail: layers }));
+  });
+}
+for (const limb of ["Foot", "Wrist", "Knee", "Elbow"]) {
+  const tr = $("loads").insertRow();
+  tr.insertCell().textContent = limb;
+  tr.insertCell();
+  tr.insertCell();
+}
+function configureClimb(ascent) {
+  $("jumpClimb").hidden = !ascent;
+  if (!ascent) return;
+  $("jumpClimb").onclick = () => {
+    seek(frames[index].climb ? 0 : ascent.start);
+    playback(true);
+  };
+  set("climbTitle", ascent.kind === "ladder" ? "58° Ladder" : "76 cm Ledge");
+  $("milestone").replaceChildren(...ascent.marks.map((mark) => new Option(mark.label, mark.t)));
+  $("milestone").onchange = () => seekTime(Number($("milestone").value));
+}
+function showClimb(frame, time) {
+  const active = !!frame.climb;
+  if (active !== !!rendered?.climb) {
+    $("climb").hidden = !active;
+    $("goal").hidden = active;
+    $("surveyRail").hidden = active;
+    $("footingLegend").hidden = active || !meta.footholds;
+    scene.ascent(active ? meta.ascent : null, meta.ascent.start);
+    set("jumpClimb", active ? "Back to walk" : "Jump to climb");
+    set("targetLabel", active ? "Base height" : "Target speed");
+    set("targetUnit", active ? "m" : "m/s");
+    set("speedLabel", active ? "Vertical speed" : "Forward speed");
+  }
+  if (!active) return;
+  $("milestone").selectedIndex = meta.ascent.marks.findLastIndex((m) => m.t <= time + 1e-6);
+  frame.climb.values.forEach((v, i) => {
+    const cell = $("loads").rows[Math.floor(i / 2)].cells[1 + i % 2];
+    cell.textContent = Math.round(v);
+    cell.classList.toggle("loaded", v > 1);
+  });
+}
 const phases = {
   stand: "Standing", prepare: "Preparing", transfer: "Weight shift",
   left: "Left swing", right: "Right swing", settle: "Settling",
@@ -180,6 +252,10 @@ function drawTimeline() {
     ctx.fillStyle = "#5be1c538";
     ctx.fillRect((row.takeoff_s / duration) * w, h * 0.23, (row.flight_s / duration) * w, h * 0.75);
   }
+  if (meta.ascent) {
+    ctx.fillStyle = "#9eeaff";
+    ctx.fillRect(xAt(meta.ascent.start), h * 0.23, 2, h * 0.75);
+  }
   // Command edges and saturation are measured events, independent of the playhead.
   for (let i = 1; i < frames.length; i++) {
     const f = frames[i];
@@ -206,18 +282,22 @@ function show(i) {
   $("cursor").style.left = (100 * t) / meta.last + "%";
   scrub.setAttribute("aria-valuenow", t.toFixed(3));
   scrub.setAttribute("aria-valuemax", meta.last);
-  const state = f.course.state;
-  const phase = state === "survey" ? "Scanning" : state === "turn" ? "Turning"
+  if (meta.ascent) showClimb(f, t);
+  const state = f.course?.state;
+  const phase = f.climb ? f.climb.stage : state === "survey" ? "Scanning" : state === "turn" ? "Turning"
     : crossingStep(f.course) ? "Crossing gap" : phases[f.phase] ?? "Walking";
   set("phase", last && row.passed ? "Goal reached" : phase);
-  goalPanel.update(f, last && !row.passed, t);
-  depth.show(f);
+  if (!f.climb) {
+    goalPanel.update(f, last && !row.passed, t);
+    depth.show(f);
+  }
   $("phase").parentElement.style.setProperty(
     "--phase",
     f.phase === "right" ? colors[1] : f.phase === "left" ? colors[0] : "#acc6f9",
   );
-  set("target", fixed(f.cmd));
-  set("actual", fixed(f.nav.forward ?? f.vx));
+  set("target", fixed(f.climb ? f.q[2] : f.cmd));
+  const speed = f.climb ? (f.q[2] - frames[index - 1].q[2]) / meta.dt : f.nav.forward ?? f.vx;
+  set("actual", fixed(speed));
   set("distance", fixed(Math.hypot(f.q[0], f.q[1])));
   set("effort", last ? "—" : fixed(f.ratio * 100, 1));
   $("effort").classList.toggle("hot", f.ratio > 1);
@@ -299,7 +379,7 @@ document.addEventListener("visibilitychange", () => {
 function append(batch) {
   for (const frame of batch) {
     const prev = frames.at(-1);
-    if (meta.stairs || meta.course) {
+    if (!frame.climb) {
       frame.depthTime = frame.depth ? frames.length * meta.dt : prev?.depthTime;
       frame.depth ??= prev?.depth;
       // A plan is sampled only when it changes. Share its immutable snapshot
@@ -340,7 +420,12 @@ function fail(error) {
 }
 
 function configureRun() {
+  configureClimb(meta.ascent);
   scene.configure(meta, false);
+  scene.pickGoal((x, y) => {
+    const zone = arenaZone(meta.course.arena, x, y);
+    if (zone && ready) selectRoute(zone.kind);
+  });
   depth.configure(meta);
   goalPanel.setRun(meta);
   $("footingLegend").hidden = !meta.footholds;
@@ -359,7 +444,6 @@ async function run(startTime = null) {
   nextTimeline = 0;
   ready = false;
   playback(false);
-  const key = "explore";
   if (!loopChosen) {
     loop = true;
     $("loop").setAttribute("aria-pressed", "true");
@@ -367,7 +451,6 @@ async function run(startTime = null) {
   const url = new URL(location.href);
   if (startTime == null) url.searchParams.delete("t");
   url.searchParams.delete("mode");
-  url.searchParams.delete("variant");
   history.replaceState(null, "", url);
   $("notice").hidden = true;
   $("loading").hidden = false;
@@ -411,7 +494,7 @@ async function run(startTime = null) {
           // scene remains interactive while the next survey is running.
           if (!frames.length) configureRun();
           append(data.frames);
-          if (frames.length * meta.dt > meta.last) meta.last += 30;
+          if (meta.ascent && frames.length > meta.ascent.start) $("jumpClimb").disabled = false;
           if (!ready && startTime === null) {
             ready = true;
             $("loading").hidden = true;
@@ -423,7 +506,11 @@ async function run(startTime = null) {
         } else if (data.type === "end") {
           row = data.row;
           meta.last = row.last_s;
-          goalPanel.summary(row, frames, meta.dt);
+          if (meta.ascent) {
+            const end = meta.ascent.start;
+            goalPanel.summary({ ...row, last_s: (end - 1) * meta.dt }, frames.slice(0, end), meta.dt);
+          } else goalPanel.summary(row, frames, meta.dt);
+          scrub.dataset.complete = "true";
           dirty = true;
           nextTimeline = 0;
           if (startTime !== null) {
@@ -548,7 +635,6 @@ async function init() {
       url.searchParams.delete("t");
       history.replaceState(null, "", url);
     };
-    const params = new URLSearchParams(location.search);
     const time = parseFloat(params.get("t"));
     await run(Number.isFinite(time) ? time : null);
   } catch (error) {

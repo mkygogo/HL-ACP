@@ -1,12 +1,26 @@
 import * as THREE from "three";
-import { arenaZone } from "./goal.js";
+import { arenaZone } from "./goal.js?v=terrain1";
 
 // Use a longer camera boom for the map so raised platforms do not crowd out
 // lower ones. Its projection is also used for pointer picking.
-export const MAP_DISTANCE = 16;
+export const MAP_DISTANCE = 40;
 
-export function arenaBounds(blocks) {
+export function arenaBounds(blocks, skills = []) {
   const bounds = new THREE.Box2();
+  // Include the top of each climb, well above the flat approach decks.
+  for (const skill of skills) {
+    for (const { pos, quat, size } of skill.boxes) {
+      const [w, x, y, z] = quat;
+      const rotation = new THREE.Quaternion(x, y, z, w).normalize();
+      const extent = new THREE.Box3()
+        .setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(...size))
+        .applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(rotation));
+      const scale = MAP_DISTANCE / (MAP_DISTANCE - pos[2] - extent.max.z);
+      for (const p of [extent.min, extent.max]) {
+        bounds.expandByPoint(new THREE.Vector2(pos[0] + p.x, pos[1] + p.y).multiplyScalar(scale));
+      }
+    }
+  }
   for (const b of blocks) {
     if (b.kind === "ground") continue;
     const scale = MAP_DISTANCE / (MAP_DISTANCE - b.z);
@@ -75,7 +89,15 @@ export function arenaOverlay(host, scene, choose, draw) {
   const picked = areaMaterial("#ffce6e", 0.32);
   const queued = areaMaterial("#d4a4ff", 0.42);
   const hover = areaMaterial("#8affdb", 0.58);
+  const trial = areaMaterial("#82bcff", 0.42);
   const areas = new THREE.Group();
+  // In a full-world overview a physical 4 cm rung can be narrower than a
+  // pixel. Draw the measured centre lines so no rungs disappear at low zoom.
+  const rails = new THREE.LineSegments(
+    new THREE.BufferGeometry(),
+    new THREE.LineBasicMaterial({ color: 0xbedbfa, fog: false }),
+  );
+  rails.visible = false;
   const cursor = new THREE.Mesh(
     new THREE.RingGeometry(0.055, 0.078, 32),
     new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }),
@@ -89,19 +111,32 @@ export function arenaOverlay(host, scene, choose, draw) {
     departure.geometry,
     new THREE.MeshBasicMaterial({ color: 0xeacaff, fog: false }),
   );
-  scene.add(areas, cursor, departure, nextGoal);
+  scene.add(areas, cursor, departure, nextGoal, rails);
   let arena, highlighted, mapView, nextZone, obstacles;
   const items = new Map();
   function configure(data, blocks) {
     items.clear();
     areas.clear();
     labels.replaceChildren();
-    cursor.visible = departure.visible = nextGoal.visible = false;
+    cursor.visible = departure.visible = nextGoal.visible = rails.visible = false;
     highlighted = mapView = nextZone = undefined;
     prior.identity();
     arena = data;
     labels.hidden = !arena;
     if (!arena) return;
+    const vertices = [];
+    for (const skill of arena.skills ?? []) {
+      for (const { type, pos, quat, size } of skill.boxes) {
+        if (type !== "cylinder") continue;
+        const rotation = new THREE.Quaternion(quat[1], quat[2], quat[3], quat[0]);
+        for (const sign of [-1, 1]) {
+          const end = new THREE.Vector3(0, 0, (sign * size[2]) / 2);
+          vertices.push(end.applyQuaternion(rotation).add(new THREE.Vector3(...pos)));
+        }
+      }
+    }
+    rails.geometry.dispose();
+    rails.geometry = new THREE.BufferGeometry().setFromPoints(vertices);
     // Use projected support boundaries for tag placement. Avoid obscuring
     // the narrow bridges and breaks in the terrain, even when zoomed out.
     obstacles = arena.explore
@@ -115,9 +150,9 @@ export function arenaOverlay(host, scene, choose, draw) {
     const origin = arena.origin ?? arena.legs?.[0]?.origin;
     const source = origin && arenaZone(arena, origin[0], origin[1]);
     if (origin) departure.position.set(origin[0], origin[1], origin[2] + 0.014);
-    for (const zone of arena.zones) {
+    for (const zone of [...arena.zones, ...(arena.skills ?? [])]) {
       const active = zone.kind === arena.active;
-      const material = active ? picked : idle;
+      const material = zone.mode ? trial : active ? picked : idle;
       const mesh = new THREE.Mesh(plane, material);
       mesh.scale.set(zone.length, zone.width, 1);
       mesh.position.set(zone.x, zone.y, zone.z + 0.009);
@@ -126,17 +161,24 @@ export function arenaOverlay(host, scene, choose, draw) {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.kind = zone.kind;
-      let label = zone.label;
+      let label = zone.mode ? zone.label + " ↗" : zone.label;
       if (source === zone && !active) {
         if (!arena.explore) label += " · Start";
         else if (!label.endsWith("Start")) label = zone.kind + " Start";
       }
       button.textContent = label;
       if (arena.explore) button.setAttribute("aria-label", label);
-      button.setAttribute("aria-pressed", String(active));
-      const flat = zone.kind === "flat";
-      // Only offset the first flat goal, when RP1 already stands at (0, 0).
-      button.disabled = true;
+      if (zone.mode) {
+        button.dataset.skill = zone.kind;
+        button.title = "Play the walk and climb";
+        button.onclick = () => choose(zone.approach.x, zone.approach.y);
+      } else {
+        button.setAttribute("aria-pressed", String(active));
+        button.title = zone.kind === "A" ? "Replay from A" : "Play route to " + zone.label;
+        button.onclick = () => choose(zone.x, zone.y);
+      }
+      button.onpointerenter = () => highlight(zone) && draw();
+      button.onpointerleave = () => highlight() && draw();
       labels.append(button);
       const corners = [];
       for (const x of [-0.5, 0.5])
@@ -158,6 +200,7 @@ export function arenaOverlay(host, scene, choose, draw) {
     refreshZones();
   }
   function refreshZones() {
+    rails.visible = !!mapView;
     departure.visible = mapView && (!!arena.origin || !!arena.legs?.length);
     nextGoal.visible = mapView && !!nextZone;
     for (const { zone, mesh, material, button } of items.values()) {
@@ -177,7 +220,10 @@ export function arenaOverlay(host, scene, choose, draw) {
   }
 
   function selection(hit) {
-    if (!hit || hit.face.normal.z < 0.99) return null;
+    if (!hit) return null;
+    const skill = items.get(hit.object.userData.skill);
+    if (skill) return { zone: skill.zone };
+    if (hit.face.normal.z < 0.99) return null;
     const { x, y, z } = hit.point;
     const zone = arenaZone(arena, x, y);
     if (zone && Math.abs(zone.z - z) < 0.03) return { zone, point: hit.point };
@@ -212,14 +258,15 @@ export function arenaOverlay(host, scene, choose, draw) {
     const small = h < 420 || w - map - panel < 290;
     // Even a collapsed map has two controls at the top left.
     if (!map) blocked.push({ x: 66, y: 68, rx: 66, ry: 68, label: true });
-    const rx = small ? 17 : 32,
-      ry = w <= 510 ? 10 : 12;
+    const ry = w <= 510 ? 10 : 12;
     for (const { mesh, button, zone, corners, label } of items.values()) {
       const p = point(mesh.position);
       button.hidden = p.x < 0 || p.x > w || p.y < 0 || p.y > h;
       if (button.hidden) continue;
       const r = Math.abs(point(corners[0]).x - p.x);
-      const text = small ? zone.kind : zone === nextZone ? zone.kind + " Queued" : label;
+      const rx = zone.mode ? (small ? 32 : 51) : small ? 17 : 32;
+      const short = zone.mode ? zone.label.split(" ").at(-1) + " ↗" : zone.kind;
+      const text = small ? short : zone === nextZone ? zone.kind + " Queued" : label;
       if (button.textContent !== text) button.textContent = text;
       let best,
         score = Infinity;

@@ -4,14 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <title>HL-ACP · High Platform Detour | RP1 Motion Viewer</title>
+    <title>HL-ACP · All Terrain | RP1 Motion Viewer</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="viewer/style.css" />
+    <link rel="stylesheet" href="viewer/style.css?v=terrain1" />
     <link rel="stylesheet" href="viewer/goal.css" />
     <script type="importmap">
       { "imports": { "three": "./three.module.js" } }
     </script>
-    <script type="module" src="viewer/app.js"></script>
+    <script type="module" src="viewer/app.js?v=terrain1"></script>
   </head>
   <body>
     <header>
@@ -23,9 +23,31 @@
         HL-ACP
       </div>
       <span class="divider"></span>
-      <h1>Motion Viewer</h1>
+      <h1>All Terrain</h1>
       <div class="grow"></div>
-      <div class="scenario"><span>ACP</span> High Platform Detour</div>
+      <div class="scenario">
+        <span>ACP</span>
+        <label class="picker">
+          <select id="layout" aria-label="Terrain layout">
+            <option value="0">Map 1</option>
+            <option value="1">Map 2</option>
+          </select><i data-icon="down"></i>
+        </label>
+        <label class="picker">
+          <select id="route" aria-label="Replay destination">
+            <option value="G">G · High Platform Detour</option>
+            <option value="J">J · 58° Ladder</option>
+            <option value="K">K · 76 cm Ledge</option>
+            <option value="B">B · Balance Beam</option>
+            <option value="C">C · Northeast</option>
+            <option value="D">D · North</option>
+            <option value="E">E · Gap Crossing</option>
+            <option value="F">F · Northwest</option>
+            <option value="H">H · Stair Descent</option>
+            <option value="I">I · Stepping Stones</option>
+          </select><i data-icon="down"></i>
+        </label>
+      </div>
       <button id="rerun" aria-label="Replay" class="primary" title="Replay from the start">
         <i data-icon="refresh"></i><span id="rerunLabel">Replay</span>
       </button>
@@ -40,6 +62,7 @@
           <div class="scene-tools">
             <div class="model"><strong>RP1</strong><span id="modelSource">MuJoCo · 24 DOF</span><span id="fps"></span></div>
             <div class="grow"></div>
+            <button id="jumpClimb" hidden disabled>Jump to climb</button>
             <div class="tools">
               <label class="picker"
                 ><i data-icon="camera"></i
@@ -61,6 +84,21 @@
               </button>
             </div>
           </div>
+          <aside id="climb" hidden aria-label="Climbing contacts">
+            <div id="climbBody">
+              <strong id="climbTitle"></strong>
+              <select id="milestone" aria-label="Climbing phase"></select>
+              <table>
+                <thead><tr><th>Load (N)</th><th>Left</th><th>Right</th></tr></thead>
+                <tbody id="loads"></tbody>
+              </table>
+              <div id="layers">
+                <button aria-pressed="true" data-layer="plan">Plan</button>
+                <button aria-pressed="true" data-layer="actual">Contacts</button>
+                <button aria-pressed="true" data-layer="force">Forces</button>
+              </div>
+            </div>
+          </aside>
           <div id="loading"><span class="loader"></span><span>Loading RP1…</span></div>
           <div id="notice" hidden></div>
           <div class="scene-base">
@@ -143,11 +181,12 @@
     </footer>
     <dialog id="instructions">
       <div class="bar">
-        <h2>High Platform Detour</h2>
+        <h2>All Terrain · RP1</h2>
         <div class="grow"></div>
         <button class="icon" aria-label="Close"><i data-icon="close"></i></button>
       </div>
-      <p>RP1 takes a detour from A to the high platform at G. This replay uses recorded MuJoCo data. Select a numbered route segment to jump to that part of the walk.</p>
+      <p>Choose a map and a destination to play a recorded MuJoCo run from A. The two maps have different bridges. Select a platform in Overview to change destinations.</p>
+      <p>On routes J and K, choose Jump to climb to skip the walk. Select a climbing phase to inspect the measured loads and contact forces.</p>
       <p>Drag to orbit, scroll to zoom, or right-drag to pan. Choose Overview to see the route from above and Follow to return to the robot.</p>
       <p>The elevation map shows terrain measured by the depth camera. The arrow tracks RP1, the yellow ring marks the goal, and the dashed line shows the planned path.</p>
       <p>Press Space to play or pause. Use the left and right arrows to step through frames, or drag the foot force chart to seek. Home and End jump to the first and last frames.</p>

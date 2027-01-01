@@ -1126,7 +1126,7 @@ dialog dd {
 /* The public player has a single 3D viewport. */
 main { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 #goal form, #arenaZones, #arenaActions, #acpReport { display: none !important; }
-#arena-labels button { pointer-events: none !important; }
+
 @media (max-width: 700px) {
   body { min-height: 480px; }
   .brand { font-size: 14px; white-space: nowrap; }
@@ -1159,4 +1159,59 @@ main { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
   .rate select { width: 45px; }
   .transport .icon:not(#play) { width: 26px; }
   footer { padding-inline: 7px; }
+}
+
+.scenario .picker, #jumpClimb, #climb {
+  border: 1px solid #435264;
+  background: #111d2bec;
+  border-radius: 7px;
+}
+.scenario .picker { min-width: 0; }
+.scenario select { font-size: 13px; padding-right: 23px; text-overflow: ellipsis; }
+#layout { width: 64px; }
+#route { width: 192px; }
+#jumpClimb { pointer-events: auto; color: var(--mint); }
+#jumpClimb:disabled { opacity: .55; cursor: wait; }
+#climb {
+  position: absolute;
+  top: 60px;
+  right: 18px;
+  padding: 13px;
+  width: 216px;
+  max-height: calc(100% - 115px);
+  overflow: auto;
+  color: #beccdc;
+  font-size: 13px;
+}
+#climb strong { color: var(--mint); }
+#milestone {
+  appearance: auto;
+  width: 100%;
+  margin: 10px 0;
+  padding: 0 6px;
+  background: #243444;
+  border-radius: 4px;
+  height: 28px;
+}
+#climb table { width: 100%; text-align: right; font: 12px/1.65 var(--mono); }
+#climb :is(th,td):first-child { text-align: left; }
+#climb .loaded { color: white; font-weight: 700; }
+#climb th:nth-child(2) { color: #50daba; }
+#climb th:nth-child(3) { color: #f8b674; }
+#layers { display: flex; justify-content: space-between; margin-top: 9px; }
+#layers button { font-size: 12px; padding: 0 5px; height: 26px; }
+#layers button[aria-pressed="true"] { background: #203c42; color: var(--mint); }
+@media (max-width: 620px) {
+  header > .grow { display: none; }
+  .scenario { min-width: 0; flex: 1; justify-content: flex-end; }
+  .scenario .picker:first-of-type { flex-shrink: 0; }
+  .scenario span, .model:has(+ .grow + #jumpClimb:not([hidden])) { display: none; }
+  .scenario select { font-size: 12px; padding-right: 19px; }
+  #layout { width: 55px; }
+  .scenario .picker { padding-inline: 4px; }
+  #climb { right: 9px; top: 46px; width: 116px; padding: 4px; }
+  #climb strong, #climb table, #layers { display: none; }
+  #milestone { margin: 0; font-size: 12px; }
+  #jumpClimb { padding: 0 5px; font-size: 11px; }
+  .scene-tools { gap: 4px; }
 }

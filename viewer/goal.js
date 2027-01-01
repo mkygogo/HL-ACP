@@ -5,7 +5,7 @@ const states = {
   walk: "Walking", brake: "Slowing", done: "Stopped", survey: "Scanning",
   up: "Ascending", down: "Descending", goal: "Approaching", stop: "Stopped",
 };
-const terrainNames = {flat: "Level", stairs_up: "Stairs", balance_beam: "Beam", pallets: "Planks"};
+const terrainNames = {flat: "Level", stairs_up: "Stairs up", stairs_down: "Stairs down", gap: "Gap", stepping_stones: "Stones", balance_beam: "Beam", pallets: "Planks"};
 
 // The skill stays active for the approach and exit. Only this swing
 // targets the first landing across the measured trench.
@@ -182,7 +182,7 @@ export class GoalPanel {
     setText(this.panel.querySelector("#goalTitle"), "Platform " + this.arena.active);
     setText(this.panel.querySelector("small"), this.arena ? "XY · m" : "m");
     this.panel.querySelector("small").hidden = !!this.acp;
-    this.description = "Route A → G";
+    this.description = "Route A → " + this.arena.active;
     this.fit();
     const events = ["walk", "previous", "next", "curve", "done"];
     this.events = events.map((key) => {
