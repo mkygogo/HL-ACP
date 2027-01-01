@@ -37,6 +37,7 @@ body {
   height: 100dvh;
   display: grid;
   grid-template-rows: var(--head) minmax(0, 1fr) var(--foot);
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
 }
 [hidden] {
@@ -1167,8 +1168,9 @@ main { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
   border-radius: 7px;
 }
 .scenario .picker { min-width: 0; }
+.scenario .picker:last-child select { min-width: 0; }
 .scenario select { font-size: 13px; padding-right: 23px; text-overflow: ellipsis; }
-#layout { width: 64px; }
+#layout { width: 72px; }
 #route { width: 192px; }
 #jumpClimb { pointer-events: auto; color: var(--mint); }
 #jumpClimb:disabled { opacity: .55; cursor: wait; }
@@ -1207,7 +1209,7 @@ main { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
   .scenario .picker:first-of-type { flex-shrink: 0; }
   .scenario span, .model:has(+ .grow + #jumpClimb:not([hidden])) { display: none; }
   .scenario select { font-size: 12px; padding-right: 19px; }
-  #layout { width: 55px; }
+  #layout { width: 65px; }
   .scenario .picker { padding-inline: 4px; }
   #climb { right: 9px; top: 46px; width: 116px; padding: 4px; }
   #climb strong, #climb table, #layers { display: none; }
