@@ -1,0 +1,19 @@
+{
+  "source": "walking-scene",
+  "sha256": "260210e79d3f8a4fff771c002d41daab966fe795c10fe3612f91291246b14c4e",
+  "scale": 0.78,
+  "frames": 511,
+  "fps": 60,
+  "boxes": [
+    [
+      1.5,
+      0.0,
+      -0.09,
+      5.0,
+      2.0,
+      0.18
+    ]
+  ],
+  "distance": 2.025,
+  "speed": 0.3
+}

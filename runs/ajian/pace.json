@@ -1,0 +1,18 @@
+{
+  "source": "route",
+  "sha256": "e1a2ff52e3d1d37f67484dc43934ed86e060d9e3fa10a19b200dca6b501426aa",
+  "scale": 0.78,
+  "frames": 717,
+  "fps": 60,
+  "boxes": [
+    [
+      4.5,
+      0.0,
+      -0.09,
+      11.0,
+      2.0,
+      0.18
+    ]
+  ],
+  "distance": 8.151
+}

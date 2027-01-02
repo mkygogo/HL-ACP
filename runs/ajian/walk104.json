@@ -1,0 +1,20 @@
+{
+  "source": "walk",
+  "sha256": "563f52f6e754e7eb4c895de440c268fcc24967b1aadd5a4037e43d062c2bfd37",
+  "scale": 0.78,
+  "frames": 361,
+  "fps": 60,
+  "boxes": [
+    [
+      3.5,
+      0.0,
+      -0.09,
+      9.0,
+      2.0,
+      0.18
+    ]
+  ],
+  "distance": 6.2194,
+  "sourceSpeed": 1.33,
+  "speed": 1.0374
+}

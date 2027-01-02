@@ -6,24 +6,25 @@
     <meta name="color-scheme" content="dark" />
     <title>HL-ACP · All Terrain | RP1 Motion Viewer</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="viewer/style.css?v=circuit1" />
+    <link rel="stylesheet" href="viewer/style.css?v=ajian1" />
     <link rel="stylesheet" href="viewer/goal.css" />
     <script type="importmap">
       { "imports": { "three": "./three.module.js" } }
     </script>
-    <script type="module" src="viewer/app.js?v=circuit1"></script>
+    <script type="module" src="viewer/app.js?v=ajian1"></script>
   </head>
   <body>
     <header>
-      <div class="brand">
+      <a class="brand" href="./" aria-label="HL-ACP home">
         <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2.3">
           <path d="m16 2 13 7.5v13L16 30 3 22.5v-13z" />
           <path d="M3 9.5 16 17l13-7.5M16 17v13M9 6l14 8v6" />
         </svg>
         HL-ACP
-      </div>
+      </a>
       <span class="divider"></span>
       <h1>All Terrain</h1>
+      <a class="ajian-link" href="ajian.html" aria-label="Ajian Motion">Ajian<span> Motion</span></a>
       <div class="grow"></div>
       <div class="scenario">
         <span>ACP</span>
@@ -190,11 +191,14 @@
         <div class="grow"></div>
         <button class="icon" aria-label="Close"><i data-icon="close"></i></button>
       </div>
-      <p>The full circuit runs from A through L, M, C, N and G to D. The timeline shows one segment at a time. Choose a stop above the timeline to skip ahead or revisit a segment.</p>
-      <p>Choose a destination in Overview to load a recorded MuJoCo run from A. On the circuit map, platform routes include the return to A. The ladder and ledge climbs end at the top.</p>
-      <p>On routes J and K, choose Jump to climb to skip the walk. Select a climbing phase to inspect the measured loads and contact forces.</p>
-      <p>Drag to orbit, scroll to zoom, or right-drag to pan. Choose Overview to see the route from above and Follow to return to the robot.</p>
-      <p>The elevation map shows terrain measured by the depth camera. The arrow tracks RP1, the yellow ring marks the goal, and the dashed line shows the planned path.</p>
+      <p id="ladderHelp" hidden>This 200 Hz MuJoCo replay follows RP1 up a 58° ladder. Select a phase to inspect wrist and foot loads. Drag to orbit, scroll to zoom or right-drag to pan.</p>
+      <div id="terrainHelp">
+        <p>The full circuit runs from A through L, M, C, N and G to D. The timeline shows one segment at a time. Choose a stop above the timeline to skip ahead or revisit a segment.</p>
+        <p>Choose a destination in Overview to load a recorded MuJoCo run from A. On the circuit map, platform routes include the return to A. The ladder and ledge climbs end at the top.</p>
+        <p>On routes J and K, choose Jump to climb to skip the walk. Select a climbing phase to inspect the measured loads and contact forces.</p>
+        <p>Drag to orbit, scroll to zoom, or right-drag to pan. Choose Overview to see the route from above and Follow to return to the robot.</p>
+        <p>The elevation map shows terrain measured by the depth camera. The arrow tracks RP1, the yellow ring marks the goal, and the dashed line shows the planned path.</p>
+      </div>
       <p>Press Space to play or pause. Use the left and right arrows to step through frames, or drag the foot force chart to seek. Home and End jump to the first and last frames.</p>
     </dialog>
   </body>

@@ -36,7 +36,21 @@ document.querySelectorAll("i[data-icon]").forEach((node) => icon(node, node.data
 const depth = depthView();
 const goalPanel = new GoalPanel(seekTime);
 const params = new URLSearchParams(location.search);
-const trip = itinerary(params, (index) => run(null, index));
+const ladderOnly = params.get("mode") === "ladder_full";
+const trip = ladderOnly
+  ? { initial: 0, keys: ["ladder_full"], mark() {} }
+  : itinerary(params, (index) => run(null, index));
+if (ladderOnly) {
+  document.body.classList.add("ladder-only");
+  document.title = "HL-ACP · 58° Ladder | RP1 Motion Viewer";
+  document.querySelector("h1").textContent = "58° Ladder";
+  document.querySelector(".scenario").hidden = true;
+  document.querySelector("#instructions h2").textContent = "58° Ladder · RP1";
+  $("ladderHelp").hidden = false;
+  $("terrainHelp").hidden = true;
+  $("marks").hidden = $("layers").hidden = true;
+  $("distanceLabel").textContent = "From start";
+}
 let stopIndex = trip.initial;
 let nextFile;
 const replayUrl = (key) => "./runs/" + key + ".bin?v=public";
@@ -50,14 +64,14 @@ for (const button of $("layers").children) {
     document.dispatchEvent(new CustomEvent("contactview", { detail: layers }));
   });
 }
-for (const limb of ["Foot", "Wrist", "Knee", "Elbow"]) {
+for (const limb of (ladderOnly ? ["Foot", "Wrist", "Knee"] : ["Foot", "Wrist", "Knee", "Elbow"])) {
   const tr = $("loads").insertRow();
   tr.insertCell().textContent = limb;
   tr.insertCell();
   tr.insertCell();
 }
 function configureClimb(ascent) {
-  $("jumpClimb").hidden = !ascent;
+  $("jumpClimb").hidden = !ascent || ladderOnly;
   if (!ascent) return;
   $("jumpClimb").onclick = () => {
     seek(frames[index].climb ? 0 : ascent.start);
@@ -72,16 +86,16 @@ function showClimb(frame, time) {
   if (active !== !!rendered?.climb) {
     $("climb").hidden = !active;
     $("goal").hidden = active;
-    $("surveyRail").hidden = active;
+    if (!ladderOnly) $("surveyRail").hidden = active;
     $("footingLegend").hidden = active || !meta.footholds;
-    scene.ascent(active ? meta.ascent : null, meta.ascent.start);
+    if (!ladderOnly) scene.ascent(active ? meta.ascent : null, meta.ascent.start);
     set("jumpClimb", active ? "Back to walk" : "Jump to climb");
     set("targetLabel", active ? "Base height" : "Target speed");
     set("targetUnit", active ? "m" : "m/s");
     set("speedLabel", active ? "Vertical speed" : "Forward speed");
   }
   if (!active) return;
-  $("milestone").selectedIndex = meta.ascent.marks.findLastIndex((m) => m.t <= time + 1e-6);
+  $("milestone").selectedIndex = (meta.ascent ?? meta.climb).marks.findLastIndex((m) => m.t <= time + 1e-6);
   frame.climb.values.forEach((v, i) => {
     const cell = $("loads").rows[Math.floor(i / 2)].cells[1 + i % 2];
     cell.textContent = Math.round(v);
@@ -265,7 +279,7 @@ function show(i) {
   $("cursor").style.left = (100 * t) / meta.last + "%";
   scrub.setAttribute("aria-valuenow", t.toFixed(3));
   scrub.setAttribute("aria-valuemax", meta.last);
-  if (meta.ascent) showClimb(f, t);
+  if (meta.ascent || meta.climb) showClimb(f, t);
   const state = f.course?.state;
   const phase = f.climb ? f.climb.stage : state === "survey" ? "Scanning" : state === "turn" ? "Turning"
     : state === "jump" && f.airborne ? "In flight" : crossingStep(f.course) ? "Crossing gap" : phases[f.phase] ?? "Walking";
@@ -279,7 +293,7 @@ function show(i) {
     f.phase === "right" ? colors[1] : f.phase === "left" ? colors[0] : "#acc6f9",
   );
   set("target", fixed(f.climb ? f.q[2] : f.cmd));
-  const speed = f.climb ? (f.q[2] - frames[index - 1].q[2]) / meta.dt : f.nav.forward ?? f.vx;
+  const speed = f.climb ? (f.q[2] - (frames[index - 1] ?? f).q[2]) / meta.dt : f.nav.forward ?? f.vx;
   set("actual", fixed(speed));
   set("distance", fixed(Math.hypot(f.q[0], f.q[1])));
   set("effort", last ? "—" : fixed(f.ratio * 100, 1));
@@ -414,8 +428,9 @@ function configureRun(continuing) {
     seekTime(meta.jumpTime - 1.2);
     playback(true);
   };
-  configureClimb(meta.ascent);
+  configureClimb(meta.ascent ?? meta.climb);
   scene.configure(meta, continuing);
+  if (ladderOnly) return;
   scene.pickGoal((x, y, skill) => {
     const zone = arenaZone(meta.course.arena, x, y);
     if (zone && ready) trip.select(zone.kind, skill);
@@ -447,7 +462,7 @@ async function run(startTime = null, stop = stopIndex, continuing = false) {
   }
   const url = new URL(location.href);
   if (startTime == null) url.searchParams.delete("t");
-  url.searchParams.delete("mode");
+  if (!ladderOnly) url.searchParams.delete("mode");
   trip.mark(stop, url);
   history.replaceState(null, "", url);
   $("notice").hidden = true;
@@ -514,7 +529,7 @@ async function run(startTime = null, stop = stopIndex, continuing = false) {
           if (meta.ascent) {
             const end = meta.ascent.start;
             goalPanel.summary({ ...row, last_s: (end - 1) * meta.dt }, frames.slice(0, end), meta.dt);
-          } else goalPanel.summary(row, frames, meta.dt);
+          } else if (!ladderOnly) goalPanel.summary(row, frames, meta.dt);
           scrub.dataset.complete = "true";
           const nextKey = trip.keys[stop + 1];
           if (nextKey) {

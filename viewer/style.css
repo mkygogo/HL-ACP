@@ -1267,3 +1267,29 @@ body.has-trip {
   #trip button:nth-last-child(2):nth-child(2) span, #trip button:nth-child(3):last-child span { display: inline; }
   #jumpGap { font-size: 11px; padding: 0 5px; }
 }
+
+.brand { color: inherit; text-decoration: none; }
+.ajian-link {
+  color: var(--mint);
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+  padding: 6px 9px;
+  border-radius: 5px;
+  background: #173733;
+}
+.ajian-link:hover { background: #22534d; }
+.ladder-only .ajian-link { margin-left: auto; }
+@media (max-width: 980px) {
+  header .divider, h1 { display: none; }
+}
+@media (max-width: 720px) {
+  .ajian-link span { display: none; }
+  .ajian-link { font-size: 12px; padding: 6px; }
+  .ladder-only #climb { width: 126px; }
+  .ladder-only #climb table { display: table; font-size: 10px; }
+}
+@media (max-width: 420px) {
+  body:not(.ladder-only) .brand { font-size: 0; }
+  body:not(.ladder-only) .brand svg { display: block; width: 23px; }
+}

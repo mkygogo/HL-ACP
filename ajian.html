@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ajian Motion · HL-ACP Motion Viewer</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="ajian.css" />
+    <script type="importmap">
+      { "imports": { "three": "./three.module.js" } }
+    </script>
+    <script type="module" src="ajian.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="index.html" id="back" title="Return to All Terrain">‹ HL-ACP</a>
+      <span>Motion Viewer</span>
+      <strong>Ajian Motion</strong>
+      <small>Kinematic reference</small>
+    </header>
+    <main>
+      <aside>
+        <h2>Walking speed <span>m/s</span></h2>
+        <nav id="walks" aria-label="Walking speed in meters per second"></nav>
+        <h2>Stairs and climbing</h2>
+        <nav id="clips" aria-label="Choose a motion"></nav>
+        <a id="incline" href="index.html?mode=ladder_full">HL · 58° ladder simulation ↗</a>
+        <div id="detail">
+          <h2>Motion source</h2>
+          <a id="source" target="_blank" rel="noopener"></a>
+          <p id="description"></p>
+          <p>The skeleton and terrain are scaled to 78% with the original timing. RP1 follows the motion using inverse kinematics. Contact forces and balance have not been verified.</p>
+        </div>
+      </aside>
+      <section>
+        <div id="stage">
+          <canvas id="canvas"></canvas>
+          <div id="toolbar">
+            <div id="compare" role="group" aria-label="Display mode">
+              <button data-display="robot" aria-pressed="true">RP1</button>
+              <button data-display="split">Side by side</button>
+              <button data-display="overlay">Overlay</button>
+            </div>
+            <select id="view" aria-label="Camera">
+              <option value="follow">Follow</option>
+              <option value="side">Side</option>
+              <option value="front">Front</option>
+              <option value="wide">Wide</option>
+            </select>
+          </div>
+          <div id="labels" hidden><span>RP1</span><span>Ajian skeleton</span></div>
+          <div id="info"><b id="phase"></b><span id="height"></span></div>
+          <div id="loading" role="status">Loading motion…</div>
+        </div>
+        <div id="transport">
+          <div id="markers" aria-label="Jump to phase"></div>
+          <input id="scrub" type="range" min="0" max="1" value="0" aria-label="Replay frame" />
+          <div id="controls">
+            <button id="prev" title="Previous frame (←)" aria-label="Previous frame">◀</button>
+            <button id="play" title="Play or pause (Space)" aria-label="Play"></button>
+            <button id="next" title="Next frame (→)" aria-label="Next frame">▶</button>
+            <output id="time"></output>
+            <span id="frame"></span>
+            <button id="loop" aria-pressed="true" title="Loop playback">Loop</button>
+            <select id="speed" aria-label="Playback speed" title="Playback speed">
+              <option value=".25">0.25×</option>
+              <option value=".5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

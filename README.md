@@ -14,4 +14,16 @@ Choose a stop above the timeline to replay a segment. **View jump** skips to the
 
 On the Circuit map, select a platform from B through N in **Overview** to play a recorded round trip from A. J and K stop at the entrances. The separate climbing routes end at the top. [Map 1](https://mkygogo.github.io/HL-ACP/?variant=0) and [Map 2](https://mkygogo.github.io/HL-ACP/?variant=1) retain their original routes.
 
+## Ajian Motion
+
+[Open Ajian Motion](https://mkygogo.github.io/HL-ACP/ajian.html) to compare RP1 with the original skeleton side by side or as an overlay. The 13 clips include seven walking speeds, a continuous speed change, four stair sequences and a vertical ladder. Select a phase to pause there, then use the arrow keys to inspect the motion frame by frame.
+
+- [Variable pace](https://mkygogo.github.io/HL-ACP/ajian.html?clip=pace) starts and ends at rest.
+- [Walking at 0.92 m/s](https://mkygogo.github.io/HL-ACP/ajian.html?clip=walk92&display=split&view=side) compares the two gaits from the side.
+- [Vertical ladder](https://mkygogo.github.io/HL-ACP/ajian.html?clip=ladder&display=split&view=side&t=5.58) pauses as RP1 moves onto the platform.
+
+The [Ajian Motion 6.5.1](https://github.com/Ajian-Motion/ajian-motion) references retain the original 60 Hz timing. The skeleton and terrain are scaled to 78%. RP1 poses are fitted using inverse kinematics. These clips do not validate balance or contact forces. See the [Ajian Motion MIT license](LICENSE-ajian-motion.txt).
+
+The separate [HL 58° ladder replay](https://mkygogo.github.io/HL-ACP/?mode=ladder_full) shows a 200 Hz MuJoCo simulation with recorded wrist and foot loads.
+
 The renderer uses [Three.js](LICENSE-three.txt) and the [RP1 Motion Viewer](LICENSE-motion-viewer.txt).
