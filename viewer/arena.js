@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { arenaZone } from "./goal.js?v=terrain1";
+import { arenaZone } from "./goal.js?v=circuit1";
 
 // Use a longer camera boom for the map so raised platforms do not crowd out
 // lower ones. Its projection is also used for pointer picking.
@@ -171,7 +171,7 @@ export function arenaOverlay(host, scene, choose, draw) {
       if (zone.mode) {
         button.dataset.skill = zone.kind;
         button.title = "Play the walk and climb";
-        button.onclick = () => choose(zone.approach.x, zone.approach.y);
+        button.onclick = () => choose(zone.approach.x, zone.approach.y, zone.kind);
       } else {
         button.setAttribute("aria-pressed", String(active));
         button.title = zone.kind === "A" ? "Replay from A" : "Play route to " + zone.label;
@@ -264,7 +264,7 @@ export function arenaOverlay(host, scene, choose, draw) {
       button.hidden = p.x < 0 || p.x > w || p.y < 0 || p.y > h;
       if (button.hidden) continue;
       const r = Math.abs(point(corners[0]).x - p.x);
-      const rx = zone.mode ? (small ? 32 : 51) : small ? 17 : 32;
+      const rx = zone.mode ? (small ? 32 : 51) : small ? 17 : 40;
       const short = zone.mode ? zone.label.split(" ").at(-1) + " ↗" : zone.kind;
       const text = small ? short : zone === nextZone ? zone.kind + " Queued" : label;
       if (button.textContent !== text) button.textContent = text;

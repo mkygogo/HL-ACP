@@ -1,15 +1,17 @@
 # HL-ACP · All Terrain
 
-[Open the RP1 viewer](https://mkygogo.github.io/HL-ACP/)
+[Play the full circuit](https://mkygogo.github.io/HL-ACP/?variant=all)
 
-Choose Map 1 or Map 2 and a destination from B through K. Each map has a different set of bridges. Every replay starts at A. Choose Overview to see the terrain and click a platform to load its run.
+RP1 starts at A, crosses a balance beam and jumps an 18 cm gap to L. It crosses spaced planks to M, walks to C, climbs five 20 cm steps to N, crosses the roof to G and descends to D. The six segments cover 92.23 seconds of recorded MuJoCo simulation. Each segment starts from the previous stop with the measured map and robot state preserved.
 
-- [High platform detour](https://mkygogo.github.io/HL-ACP/?route=G) crosses a balance beam, planks and stairs.
-- [58° ladder](https://mkygogo.github.io/HL-ACP/?route=J) follows the walk through the climb onto the upper platform.
-- [76 cm ledge](https://mkygogo.github.io/HL-ACP/?route=K) shows how the wrists, knee and feet support the robot as it climbs up.
+Choose a stop above the timeline to replay a segment. **View jump** skips to the approach. Use the speed menu to play at 2×, Space to pause and the arrow keys to step through individual frames. The timeline and foot forces refer to the current segment.
 
-Choose **Jump to climb** on J or K to skip the approach. Use the phase menu to inspect a contact transition. The labels show vertical forces in newtons.
+## More routes
 
-The viewer streams one recorded MuJoCo run at a time. Drag to orbit, scroll to zoom and use the foot force chart to seek. Space pauses or resumes playback. The arrow keys move one frame at a time.
+- [Jump the gap in both directions](https://mkygogo.github.io/HL-ACP/?variant=all&route=jump) on A → L → B → A.
+- [Cross the stones and the narrow gap](https://mkygogo.github.io/HL-ACP/?variant=all&route=stones) on A → I → A → E.
+- [Climb the 58° ladder](https://mkygogo.github.io/HL-ACP/?variant=all&skill=ladder) or [mount the 76 cm ledge](https://mkygogo.github.io/HL-ACP/?variant=all&skill=mantle). Choose **Jump to climb** to skip the walk and inspect the contact forces.
+
+On the Circuit map, select a platform from B through N in **Overview** to play a recorded round trip from A. J and K stop at the entrances. The separate climbing routes end at the top. [Map 1](https://mkygogo.github.io/HL-ACP/?variant=0) and [Map 2](https://mkygogo.github.io/HL-ACP/?variant=1) retain their original routes.
 
 The renderer uses [Three.js](LICENSE-three.txt) and the [RP1 Motion Viewer](LICENSE-motion-viewer.txt).

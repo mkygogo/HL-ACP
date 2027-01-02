@@ -1,7 +1,7 @@
 import { SurveyMap } from "./map.js";
 
 const states = {
-  stand: "Ready", turn: "Turning", curve: "Turning", stride: "Crossing",
+  jump: "Jumping", stand: "Ready", turn: "Turning", curve: "Turning", stride: "Crossing",
   walk: "Walking", brake: "Slowing", done: "Stopped", survey: "Scanning",
   up: "Ascending", down: "Descending", goal: "Approaching", stop: "Stopped",
 };
@@ -182,7 +182,7 @@ export class GoalPanel {
     setText(this.panel.querySelector("#goalTitle"), "Platform " + this.arena.active);
     setText(this.panel.querySelector("small"), this.arena ? "XY · m" : "m");
     this.panel.querySelector("small").hidden = !!this.acp;
-    this.description = "Route A → " + this.arena.active;
+    this.description = "Route " + (this.arena.departure ?? "A") + " → " + this.arena.active;
     this.fit();
     const events = ["walk", "previous", "next", "curve", "done"];
     this.events = events.map((key) => {

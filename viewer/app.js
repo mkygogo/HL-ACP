@@ -1,6 +1,7 @@
-import { GoalPanel, crossingStep, arenaZone } from "./goal.js?v=terrain1";
+import { itinerary } from "./itinerary.js";
+import { GoalPanel, crossingStep, arenaZone } from "./goal.js?v=circuit1";
 import { depthView } from "./depth.js";
-import { createScene } from "./scene.js?v=terrain1";
+import { createScene } from "./scene.js?v=circuit1";
 const $ = (id) => document.getElementById(id);
 const icons = {
   down: "M6 9l6 6 6-6",
@@ -35,29 +36,10 @@ document.querySelectorAll("i[data-icon]").forEach((node) => icon(node, node.data
 const depth = depthView();
 const goalPanel = new GoalPanel(seekTime);
 const params = new URLSearchParams(location.search);
-const route = $("route");
-const layout = $("layout");
-const requested = { ladder: "J", mantle: "K" }[params.get("skill")] ?? params.get("route");
-route.value = [...route.options].some((option) => option.value === requested) ? requested : "G";
-layout.value = params.get("variant") === "1" ? "1" : "0";
-if (layout.value === "1") route.options[0].text = "G · High Platform";
-const key = route.value + layout.value;
-function selectRoute(destination) {
-  if (destination === "A" || destination + layout.value === key) {
-    $("rerun").click();
-    return;
-  }
-  const url = new URL(location.href);
-  for (const param of ["skill", "t", "mode"]) url.searchParams.delete(param);
-  url.searchParams.set("route", destination);
-  url.searchParams.set("variant", layout.value);
-  location.assign(url);
-}
-route.onchange = layout.onchange = () => selectRoute(route.value);
-window.addEventListener("pageshow", () => {
-  route.value = key[0];
-  layout.value = key[1];
-});
+const trip = itinerary(params, (index) => run(null, index));
+let stopIndex = trip.initial;
+let nextFile;
+const replayUrl = (key) => "./runs/" + key + ".bin?v=public";
 
 const layers = { plan: true, actual: true, force: true, limb: -1 };
 for (const button of $("layers").children) {
@@ -107,7 +89,8 @@ function showClimb(frame, time) {
   });
 }
 const phases = {
-  stand: "Standing", prepare: "Preparing", transfer: "Weight shift",
+  crouch: "Crouching", load: "Loading", drive: "Takeoff", tuck: "In flight",
+  absorb: "Landing", recover: "Recovering", stand: "Standing", prepare: "Preparing", transfer: "Weight shift",
   left: "Left swing", right: "Right swing", settle: "Settling",
 };
 const colors = ["#50daba", "#f8b674"];
@@ -285,7 +268,7 @@ function show(i) {
   if (meta.ascent) showClimb(f, t);
   const state = f.course?.state;
   const phase = f.climb ? f.climb.stage : state === "survey" ? "Scanning" : state === "turn" ? "Turning"
-    : crossingStep(f.course) ? "Crossing gap" : phases[f.phase] ?? "Walking";
+    : state === "jump" && f.airborne ? "In flight" : crossingStep(f.course) ? "Crossing gap" : phases[f.phase] ?? "Walking";
   set("phase", last && row.passed ? "Goal reached" : phase);
   if (!f.climb) {
     goalPanel.update(f, last && !row.passed, t);
@@ -324,6 +307,8 @@ function seek(i) {
 function togglePlay() {
   if (!ready) return;
   if (!playing && row && index === frames.length - 1) {
+    if (stopIndex + 1 < trip.keys.length) return run(null, stopIndex + 1, true);
+    if (stopIndex) return run(null, 0);
     show(0);
   }
   playback(!playing);
@@ -364,7 +349,10 @@ function animate(now) {
     show(next);
   }
   if (row && index === frames.length - 1) {
-    if (loop && row.passed) {
+    if (row.passed && stopIndex + 1 < trip.keys.length) {
+      run(null, stopIndex + 1, true);
+    } else if (loop && row.passed) {
+      if (stopIndex) return run(null, 0);
       position = 0;
       show(0);
     } else playback(false);
@@ -419,19 +407,28 @@ function fail(error) {
   console.error(error);
 }
 
-function configureRun() {
+function configureRun(continuing) {
+  $("jumpGap").hidden = meta.jumpTime == null;
+  $("jumpGap").disabled = true;
+  $("jumpGap").onclick = () => {
+    seekTime(meta.jumpTime - 1.2);
+    playback(true);
+  };
   configureClimb(meta.ascent);
-  scene.configure(meta, false);
-  scene.pickGoal((x, y) => {
+  scene.configure(meta, continuing);
+  scene.pickGoal((x, y, skill) => {
     const zone = arenaZone(meta.course.arena, x, y);
-    if (zone && ready) selectRoute(zone.kind);
+    if (zone && ready) trip.select(zone.kind, skill);
   });
   depth.configure(meta);
   goalPanel.setRun(meta);
   $("footingLegend").hidden = !meta.footholds;
 }
 
-async function run(startTime = null) {
+async function run(startTime = null, stop = stopIndex, continuing = false) {
+  stopIndex = stop;
+  const key = trip.keys[stop];
+  delete scrub.dataset.complete;
   request?.abort();
   const id = (request = new AbortController());
   frames = [];
@@ -445,12 +442,13 @@ async function run(startTime = null) {
   ready = false;
   playback(false);
   if (!loopChosen) {
-    loop = true;
-    $("loop").setAttribute("aria-pressed", "true");
+    loop = trip.keys.length === 1;
+    $("loop").setAttribute("aria-pressed", String(loop));
   }
   const url = new URL(location.href);
   if (startTime == null) url.searchParams.delete("t");
   url.searchParams.delete("mode");
+  trip.mark(stop, url);
   history.replaceState(null, "", url);
   $("notice").hidden = true;
   $("loading").hidden = false;
@@ -458,7 +456,13 @@ async function run(startTime = null) {
   $("loading").lastElementChild.textContent = "Loading the MuJoCo replay…";
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   try {
-    const response = await fetch("./runs/" + key + ".bin?v=public", { signal: id.signal });
+    // Keep at most one compressed segment ahead. Reuse it only for the matching history.
+    const pendingFile = nextFile;
+    nextFile = null;
+    if (pendingFile?.key !== key) pendingFile?.controller.abort();
+    const buffered = pendingFile?.key === key ? await pendingFile.data : null;
+    if (id !== request) return;
+    const response = buffered ? new Response(buffered) : await fetch(replayUrl(key), { signal: id.signal });
     if (id !== request) return;
     if (!response.ok) throw Error("Replay unavailable " + response.status);
     if (!window.DecompressionStream) throw Error("Update Chrome, Edge, Safari or Firefox to view the replay");
@@ -492,8 +496,9 @@ async function run(startTime = null) {
         } else if (data.type === "frames") {
           // Commit the new map, first leg and pose in one paint. The previous
           // scene remains interactive while the next survey is running.
-          if (!frames.length) configureRun();
+          if (!frames.length) configureRun(continuing);
           append(data.frames);
+          if (meta.jumpTime != null && frames.length * meta.dt > meta.jumpTime) $("jumpGap").disabled = false;
           if (meta.ascent && frames.length > meta.ascent.start) $("jumpClimb").disabled = false;
           if (!ready && startTime === null) {
             ready = true;
@@ -511,6 +516,13 @@ async function run(startTime = null) {
             goalPanel.summary({ ...row, last_s: (end - 1) * meta.dt }, frames.slice(0, end), meta.dt);
           } else goalPanel.summary(row, frames, meta.dt);
           scrub.dataset.complete = "true";
+          const nextKey = trip.keys[stop + 1];
+          if (nextKey) {
+            const controller = new AbortController();
+            const data = fetch(replayUrl(nextKey), { signal: controller.signal, priority: "low" })
+              .then((r) => r.ok ? r.blob() : null).catch(() => null);
+            nextFile = { key: nextKey, controller, data };
+          }
           dirty = true;
           nextTimeline = 0;
           if (startTime !== null) {
@@ -628,7 +640,7 @@ async function init() {
   try {
     scene = await createScene($("world"));
     $("rerun").onclick = () => {
-      if (!ready) return run();
+      if (!ready || stopIndex) return run(null, 0);
       show(0);
       playback(true);
       const url = new URL(location.href);

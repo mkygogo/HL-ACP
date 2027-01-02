@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { contactLayer } from "./contact-layer.js";
 
-import { arenaBounds, arenaOverlay, frameArena, MAP_DISTANCE } from "./arena.js?v=terrain1";
+import { arenaBounds, arenaOverlay, frameArena, MAP_DISTANCE } from "./arena.js?v=circuit1";
 
 import { OrbitControls } from "../OrbitControls.js";
 import { buildRobot, poseBody } from "./robot-view.js";
@@ -1127,7 +1127,7 @@ export async function createScene(host) {
       const selected = arenaMap.selection(hit);
       if (selected) {
         const { x, y } = selected.zone.approach ?? selected.zone;
-        onGoal(x, y);
+        onGoal(x, y, selected.zone.mode ? selected.zone.kind : null);
       }
     } else if (course) {
       if (hit?.face.normal.z > 0.99 && terrain.surface(hit.point.x, hit.point.y) != null)
@@ -1313,7 +1313,7 @@ export async function createScene(host) {
     if (arena && !sameRoute && !prior) preset = arena.active ? "oblique" : "top";
     else if (!arena && course?.arena) preset = lastPreset;
     document.getElementById("angle").value = preset;
-    if (arena) arenaMap ??= arenaOverlay(host, scene, (x, y) => onGoal?.(x, y), draw);
+    if (arena) arenaMap ??= arenaOverlay(host, scene, (...args) => onGoal?.(...args), draw);
     arenaMap?.configure(arena, meta.course?.boxes);
     swayWindow = Math.max(1, Math.round(0.8 / meta.dt));
     frameTime = meta.dt;
