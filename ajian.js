@@ -1,6 +1,7 @@
 import * as T from "three";
 import { OrbitControls } from "./OrbitControls.js";
 import { buildRobot, poseBody } from "./viewer/robot-view.js";
+import { initIncline } from "./incline.js";
 
 const clips = {
   down: [
@@ -110,8 +111,11 @@ Object.assign(clips, walks);
 const $ = (id) => document.getElementById(id);
 const vec = (...args) => new T.Vector3(...args);
 const params = new URLSearchParams(location.search);
-const width = 33 + 19 * 3;
+const isIncline = params.get("clip") === "incline";
+const width = isIncline ? 33 : 33 + 19 * 3;
 const decimal = (value) => (Math.abs(value) < 0.005 ? 0 : value).toFixed(2);
+let comparison,
+  tempo = 1;
 const canvas = $("canvas");
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(34, 1, 0.03, 100);
@@ -199,17 +203,19 @@ const center = vec();
 function pose() {
   const off = frame * width;
   poseBody(data, frame, rp.bodies, rp.hinges, rp.rest, width);
-  spheres.forEach((m, i) => m.position.fromArray(data, off + 33 + i * 3));
-  bones.forEach(({ m, parent, id }) => {
-    const a = spheres[parent].position,
-      b = spheres[id].position;
-    m.position.lerpVectors(a, b, 0.5);
-    m.scale.y = v.subVectors(b, a).length();
-    m.quaternion.setFromUnitVectors(axis, v.normalize());
-  });
-  const phases = clips[clip][2];
+  if (!comparison) {
+    spheres.forEach((m, i) => m.position.fromArray(data, off + 33 + i * 3));
+    bones.forEach(({ m, parent, id }) => {
+      const a = spheres[parent].position,
+        b = spheres[id].position;
+      m.position.lerpVectors(a, b, 0.5);
+      m.scale.y = v.subVectors(b, a).length();
+      m.quaternion.setFromUnitVectors(axis, v.normalize());
+    });
+  }
+  const phases = comparison ? meta.marks.map((m) => [m.t, m.label]) : clips[clip][2];
   const current = phases.findLastIndex(([time]) => time <= frame / meta.fps);
-  const title = clips[clip][0],
+  const title = comparison ? comparison.pose(data, frame, display) : clips[clip][0],
     phase = phases[current][1];
   $("phase").textContent = title === phase ? title : title + " · " + phase;
   Array.from($("markers").children).forEach((b, i) => b.setAttribute("aria-pressed", i === current));
@@ -219,12 +225,15 @@ function pose() {
     const speed = ((data[stop * width] - data[start * width]) * meta.fps) / (stop - start);
     $("phase").textContent = (meta.speed ? meta.speed.toFixed(2) + " m/s" : title) + " · " + phase;
     $("height").textContent = decimal(data[off] - data[0]) + " m  /  " + decimal(speed) + " m/s";
-  } else {
+  } else if (!comparison) {
     $("height").textContent = "Base Δz " + decimal(data[off + 2] - data[2]) + " m";
   }
   $("time").textContent =
-    (frame / meta.fps).toFixed(2) + " / " + ((meta.frames - 1) / meta.fps).toFixed(2) + " s";
-  $("frame").textContent = frame + 1 + " / " + meta.frames + " frames · 60 Hz";
+    ((comparison ? Math.min(meta.duration, frame / meta.fps) : frame / meta.fps) * tempo).toFixed(2) +
+    " / " +
+    ((meta.duration ?? (meta.frames - 1) / meta.fps) * tempo).toFixed(2) +
+    " s";
+  $("frame").textContent = frame + 1 + " / " + meta.frames + (comparison ? " frames · synced" : " frames · 60 Hz");
   $("scrub").value = frame;
   dirty = true;
 }
@@ -241,6 +250,7 @@ function cameraPose(w, h) {
       next.add(v.fromArray(data, width * Math.min(meta.frames - 1, Math.max(0, frame + i))));
     next.divideScalar(17);
   }
+  if (comparison && view !== "wide" && camera.aspect < 0.6) next.x += 0.11;
   if (reset) {
     const wide = view === "wide";
     const look =
@@ -250,10 +260,12 @@ function cameraPose(w, h) {
           ? [1, 0, 0.2]
           : wide
             ? [0.18, -1, 0.52]
-            : [clip === "ladder" ? -0.65 : 0.53, -1, 0.31];
+            : comparison
+              ? [-0.48, -1, 0.24]
+              : [clip === "ladder" ? -0.65 : 0.53, -1, 0.31];
     const dist = wide
-      ? (clip === "ladder" ? 8.6 : 8) + 4 / camera.aspect
-      : Math.max(3.4, 1.77 / camera.aspect);
+      ? (comparison ? 13 : clip === "ladder" ? 8.6 : 8) + (comparison ? 8 : 4) / camera.aspect
+      : Math.max(3.4, (comparison ? 2.12 : 1.77) / camera.aspect);
     controls.target.copy(next);
     camera.position.copy(next).addScaledVector(vec(...look).normalize(), dist);
     reset = false;
@@ -279,7 +291,8 @@ function draw() {
   mint.depthTest = !mint.transparent;
   renderer.setScissorTest(true);
   for (let i = 0; i <= (split ? 1 : 0); i++) {
-    human.visible = i === 1 || display === "overlay";
+    comparison?.draw(i, display === "overlay");
+    human.visible = !comparison && (i === 1 || display === "overlay");
     robot.visible = i === 0;
     renderer.setViewport(half * i, 0, half, h);
     renderer.setScissor(half * i, 0, half, h);
@@ -304,7 +317,8 @@ function seek(index) {
 }
 function animate(now) {
   if (playing && data) {
-    cursor += Math.max(0, Math.min(0.15, (now - last) / 1000)) * meta.fps * Number($("speed").value);
+    cursor +=
+      ((Math.max(0, Math.min(0.15, (now - last) / 1000)) * meta.fps) / tempo) * Number($("speed").value);
     if (cursor >= meta.frames) {
       if ($("loop").getAttribute("aria-pressed") === "true") cursor %= meta.frames;
       else {
@@ -365,16 +379,7 @@ async function load(name, time = null) {
       $("source").textContent = meta.source + " ↗";
       $("source").href = "https://ajian-motion.github.io/ajian-motion/gallery/#" + meta.source;
     }
-    $("markers").replaceChildren(
-      ...clips[clip][2].map(([sec, text], i, arr) => {
-        const b = document.createElement("button");
-        b.textContent = text;
-        b.style.flex = Math.max(0.85, (arr[i + 1]?.[0] ?? meta.frames / meta.fps) - sec);
-        b.onclick = () => seek(Math.ceil(sec * meta.fps));
-        return b;
-      }),
-    );
-    $("scrub").max = meta.frames - 1;
+    markers(clips[clip][2]);
     setTerrain();
     reset = true;
     seek(Number(time) * meta.fps);
@@ -383,6 +388,18 @@ async function load(name, time = null) {
   } catch (e) {
     if (current === ticket) error(e);
   }
+}
+function markers(phases) {
+  $("markers").replaceChildren(
+    ...phases.map(([sec, text], i, arr) => {
+      const b = document.createElement("button");
+      b.textContent = text;
+      b.style.flex = Math.max(0.85, (arr[i + 1]?.[0] ?? meta.frames / meta.fps) - sec);
+      b.onclick = () => seek(Math.ceil(sec * meta.fps));
+      return b;
+    }),
+  );
+  $("scrub").max = meta.frames - 1;
 }
 function toggle() {
   if (!data) return;
@@ -402,17 +419,37 @@ async function start() {
   robot.traverse((o) => {
     if (o.isMesh) o.castShadow = true;
   });
-  Object.entries(clips).forEach(([key, [title]], i) => {
-    const b = document.createElement("button");
-    b.dataset.clip = key;
-    b.innerHTML = "<span>0" + (i + 1) + "</span>" + title;
-    b.onclick = () => load(key);
-    if (Object.hasOwn(walks, key)) {
-      b.textContent = title;
-      b.title = key === "pace" ? title : title + " m/s";
-      $("walks").append(b);
-    } else $("clips").append(b);
-  });
+  if (isIncline) {
+    comparison = await initIncline({
+      spec,
+      buf,
+      scene,
+      terrain,
+      file,
+      params,
+      change: (track, stretch) => {
+        data = track;
+        tempo = stretch;
+        pose();
+      },
+    });
+    meta = comparison.meta;
+    clip = "incline";
+    frame = cursor = 0;
+    markers(meta.marks.map((m) => [m.t, m.label]));
+    comparison.start();
+  } else
+    Object.entries(clips).forEach(([key, [title]], i) => {
+      const b = document.createElement("button");
+      b.dataset.clip = key;
+      b.innerHTML = "<span>0" + (i + 1) + "</span>" + title;
+      b.onclick = () => load(key);
+      if (Object.hasOwn(walks, key)) {
+        b.textContent = title;
+        b.title = key === "pace" ? title : title + " m/s";
+        $("walks").append(b);
+      } else $("clips").append(b);
+    });
   function setOption(key, value) {
     const url = new URL(location.href);
     url.searchParams.set(key, value);
@@ -427,14 +464,19 @@ async function start() {
         .forEach((b) => b.setAttribute("aria-pressed", b === button));
       $("labels").hidden = display !== "split";
       setOption("display", display);
+      if (comparison) pose();
     };
   });
   for (const button of document.querySelectorAll("[data-display]")) {
-    if (button.dataset.display === params.get("display")) button.click();
+    if (button.dataset.display === (params.get("display") ?? (isIncline ? "split" : "robot"))) button.click();
   }
+  if (comparison) $("view").value = "side";
   if ([...$("view").options].some((o) => o.value === params.get("view")))
     $("view").value = params.get("view");
-  $("view").onchange = () => setOption("view", $("view").value);
+  $("view").onchange = () => {
+    setOption("view", $("view").value);
+    if (comparison) pose();
+  };
   for (const id of ["view", "speed"]) $(id).addEventListener("change", (e) => e.target.blur());
   $("prev").onclick = () => seek(frame - 1);
   $("next").onclick = () => seek(frame + 1);
@@ -465,6 +507,12 @@ async function start() {
   }).observe(canvas);
   requestAnimationFrame(animate);
   const t = parseFloat(params.get("t"));
+  if (comparison) {
+    seek(Number.isFinite(t) ? t * meta.fps : 0);
+    if (!Number.isFinite(t)) toggle();
+    $("loading").hidden = true;
+    return;
+  }
   await load(
     Object.hasOwn(clips, params.get("clip")) ? params.get("clip") : "pace",
     Number.isFinite(t) ? t : null,

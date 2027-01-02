@@ -340,11 +340,6 @@ canvas {
 #clips button {
   padding: 9px;
 }
-#incline {
-  display: block;
-  padding: 9px 6px;
-  font-size: 13px;
-}
 #detail {
   margin-top: 12px;
 }
@@ -365,15 +360,95 @@ canvas {
   #clips {
     margin: 3px 0;
   }
-  #incline {
-    font-size: 12px;
-    padding: 2px;
-    text-align: center;
-  }
   #info {
     gap: 7px;
     font-size: 11px;
     padding: 6px;
+  }
+}
+.ladder-links a {
+  display: block;
+  font-size: 13px;
+  padding: 5px 6px;
+}
+#angles,
+#paces {
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin: 10px 0 20px;
+}
+#angles button,
+#paces button {
+  text-align: center;
+  padding: 8px 0;
+  border-color: var(--line);
+  font-size: 14px;
+}
+.readout {
+  line-height: 1.65;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 6px;
+}
+.readout h2 {
+  color: #eef6ff;
+  border-top: 1px solid var(--line);
+  padding: 14px 0 0;
+}
+#dimensions {
+  color: var(--mint);
+}
+#forces {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+}
+#forces div {
+  display: flex;
+  justify-content: space-between;
+}
+#forces b {
+  font-variant-numeric: tabular-nums;
+  color: var(--mint);
+  font-weight: 500;
+}
+.inclined #labels span {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 840px) {
+  .ladder-links {
+    display: flex;
+    justify-content: space-around;
+  }
+  .ladder-links a {
+    padding: 3px;
+    font-size: 12px;
+  }
+  .readout {
+    display: none;
+  }
+  #angles,
+  #paces {
+    display: grid;
+    margin: 0;
+  }
+  #angles button,
+  #paces button {
+    padding: 6px 0;
+    font-size: 13px;
+  }
+  #incline-panel:not([hidden]) {
+    display: grid;
+    grid-template-columns: 5fr 2fr;
+    gap: 5px;
+  }
+  #incline-panel .ladder-links {
+    grid-column: 1/-1;
+  }
+  .inclined #labels span {
+    font-size: 12px;
+    padding-top: 60px;
   }
 }
 
@@ -395,3 +470,38 @@ canvas {
   #markers button, #clips button { font-size: 10px; }
   #compare button { padding-inline: 5px; }
 }
+#compareLadders {
+  border: 1px solid #347266;
+  background: #143835;
+  border-radius: 6px;
+  text-align: center;
+  margin-bottom: 4px;
+}
+#incline-panel .readout { line-height: 1.45; }
+#incline-panel p { margin-block: 9px; }
+#incline-panel h2 span { color: var(--muted); font-size: 11px; }
+#forces { font-size: 12px; }
+@media (max-width: 840px) {
+  .ladder-links { align-items: center; text-align: center; }
+  #compareLadders { margin: 0; }
+  #incline-panel:not([hidden]) { grid-template-columns: 2fr 1fr; }
+  .inclined #labels span { font-size: 11px; }
+  .inclined #markers button { font-size: 10px; }
+}
+@media (max-width: 460px) {
+  .inclined header strong { font-size: 12px; }
+  .inclined header small { font-size: 10px; }
+  .ladder-links a { font-size: 11px; }
+  #paces button { font-size: 11px; }
+}
+@media (min-width: 600px) {
+  .inclined #markers button { min-width: 62px; }
+}
+@media (max-width: 599px) {
+  .inclined #markers {
+    display: grid;
+    grid-template-columns: 1.5fr repeat(6, 1fr);
+  }
+  .inclined #markers button { flex: none; min-width: 0; }
+}
+#back { white-space: nowrap; }

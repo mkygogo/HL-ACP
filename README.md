@@ -16,13 +16,19 @@ On the Circuit map, select a platform from B through N in **Overview** to play a
 
 ## Ajian Motion
 
-[Open Ajian Motion](https://mkygogo.github.io/HL-ACP/ajian.html) to compare RP1 with the original skeleton side by side or as an overlay. The 13 clips include seven walking speeds, a continuous speed change, four stair sequences and a vertical ladder. Select a phase to pause there, then use the arrow keys to inspect the motion frame by frame.
+[Open Ajian Motion](https://mkygogo.github.io/HL-ACP/ajian.html) to compare RP1 with the original skeleton side by side or as an overlay. The original 13 clips include seven walking speeds, a continuous speed change, four stair sequences and a vertical ladder. Select a phase to pause there, then use the arrow keys to inspect the motion frame by frame.
 
 - [Variable pace](https://mkygogo.github.io/HL-ACP/ajian.html?clip=pace) starts and ends at rest.
 - [Walking at 0.92 m/s](https://mkygogo.github.io/HL-ACP/ajian.html?clip=walk92&display=split&view=side) compares the two gaits from the side.
 - [Vertical ladder](https://mkygogo.github.io/HL-ACP/ajian.html?clip=ladder&display=split&view=side&t=5.58) pauses as RP1 moves onto the platform.
 
 The [Ajian Motion 6.5.1](https://github.com/Ajian-Motion/ajian-motion) references retain the original 60 Hz timing. The skeleton and terrain are scaled to 78%. RP1 poses are fitted using inverse kinematics. These clips do not validate balance or contact forces. See the [Ajian Motion MIT license](LICENSE-ajian-motion.txt).
+
+### Inclined ladder comparison
+
+[Compare the new ladder motions](https://mkygogo.github.io/HL-ACP/ajian.html?clip=incline&angle=58&pace=normal&t=10.5) with the original 58° simulation. Select 50°, 55°, 58°, 62° or 65° and choose Normal or Slow. Switching keeps both robots at the same point in the support sequence. Slow takes 30% longer and increases wrist and foot clearance.
+
+The left view shows a kinematic RP1 reference. The right view shows the original HL simulation sampled at 50 Hz. Only the original simulation provides force measurements. Overlay aligns the robot bases and colors the original pose cyan. The bottom clock follows the new motion, while the link parameter `t` tracks the original simulation time.
 
 The separate [HL 58° ladder replay](https://mkygogo.github.io/HL-ACP/?mode=ladder_full) shows a 200 Hz MuJoCo simulation with recorded wrist and foot loads.
 

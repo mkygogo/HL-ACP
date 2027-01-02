@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Ajian Motion · HL-ACP Motion Viewer</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="ajian.css" />
+    <link rel="stylesheet" href="ajian.css?v=incline1" />
     <script type="importmap">
       { "imports": { "three": "./three.module.js" } }
     </script>
-    <script type="module" src="ajian.js"></script>
+    <script type="module" src="ajian.js?v=incline1"></script>
   </head>
   <body>
     <header>
@@ -24,12 +24,38 @@
         <nav id="walks" aria-label="Walking speed in meters per second"></nav>
         <h2>Stairs and climbing</h2>
         <nav id="clips" aria-label="Choose a motion"></nav>
-        <a id="incline" href="index.html?mode=ladder_full">HL · 58° ladder simulation ↗</a>
+        <div class="ladder-links">
+          <a id="compareLadders" href="ajian.html?clip=incline">Compare ladders · 50°–65° ↗</a>
+          <a id="incline" href="index.html?mode=ladder_full">HL · 58° ladder simulation ↗</a>
+        </div>
         <div id="detail">
           <h2>Motion source</h2>
           <a id="source" target="_blank" rel="noopener"></a>
           <p id="description"></p>
           <p>The skeleton and terrain are scaled to 78% with the original timing. RP1 follows the motion using inverse kinematics. Contact forces and balance have not been verified.</p>
+        </div>
+      </aside>
+      <aside id="incline-panel" hidden>
+        <h2>Ladder angle <span>from horizontal</span></h2>
+        <nav id="angles" aria-label="Ladder angle"></nav>
+        <h2>Motion pace</h2>
+        <nav id="paces" aria-label="Motion pace">
+          <button data-pace="normal">Normal</button>
+          <button data-pace="slow">Slow</button>
+        </nav>
+        <div class="readout">
+          <h2>Kinematic reference</h2>
+          <p id="dimensions"></p>
+          <p id="margin"></p>
+          <p>RP1 presses its wrists against the rungs without gripping them. The 26 rungs are spaced 25 cm apart.</p>
+          <p>Both views follow the same support sequence. Slow takes 30% longer and gives the wrists and feet more clearance.</p>
+          <h2>58° simulation · vertical force</h2>
+          <div id="forces"></div>
+          <p>Forces come from the original simulation only. Load capacity and balance are unverified for the new motions.</p>
+        </div>
+        <div class="ladder-links">
+          <a href="ajian.html?clip=ladder">‹ Other Ajian motions</a>
+          <a id="original" href="index.html?mode=ladder_full">Open 58° simulation ↗</a>
         </div>
       </aside>
       <section>
