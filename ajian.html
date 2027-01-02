@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Ajian Motion · HL-ACP Motion Viewer</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="ajian.css?v=incline1" />
+    <link rel="stylesheet" href="ajian.css?v=s4" />
     <script type="importmap">
       { "imports": { "three": "./three.module.js" } }
     </script>
-    <script type="module" src="ajian.js?v=incline1"></script>
+    <script type="module" src="ajian.js?v=s4"></script>
   </head>
   <body>
     <header>
@@ -25,6 +25,7 @@
         <h2>Stairs and climbing</h2>
         <nav id="clips" aria-label="Choose a motion"></nav>
         <div class="ladder-links">
+          <a class="trio-link" href="ajian.html?clip=trio">58° · Compare three climbs ↗</a>
           <a id="compareLadders" href="ajian.html?clip=incline">Compare ladders · 50°–65° ↗</a>
           <a id="incline" href="index.html?mode=ladder_full">HL · 58° ladder simulation ↗</a>
         </div>
@@ -54,8 +55,36 @@
           <p>Forces come from the original simulation only. Load capacity and balance are unverified for the new motions.</p>
         </div>
         <div class="ladder-links">
+          <a class="trio-link" href="ajian.html?clip=trio">58° · Compare three climbs ↗</a>
           <a href="ajian.html?clip=ladder">‹ Other Ajian motions</a>
           <a id="original" href="index.html?mode=ladder_full">Open 58° simulation ↗</a>
+        </div>
+      </aside>
+      <aside id="trio-panel" hidden>
+        <h2>Playback alignment</h2>
+        <nav id="sync" aria-label="Playback alignment">
+          <button data-sync="rung">Match rungs</button>
+          <button data-sync="time">Original timing</button>
+        </nav>
+        <div class="readout">
+          <p id="sync-note"></p>
+          <div id="joint-diff" title="Mean absolute angle difference across 24 joints at this frame, excluding the base and head.">
+            <h2>Mean joint angle difference from HL</h2>
+            <div>Ajian S4 <b id="diff1"></b></div>
+            <div>Previous <b id="diff2"></b></div>
+          </div>
+          <h2>Ajian S4</h2>
+          <p>S4 generates its own foot placements and torso motion. RP1 steps on each rung and presses down with its wrists without gripping.</p>
+          <p id="new-metrics"></p>
+          <h2>Previous reference</h2>
+          <p>The earlier 58° reference follows the HL timing with adjusted wrist and foot paths.</p>
+          <h2>HL simulation</h2>
+          <p>Only HL provides simulated contact forces. The two references are kinematic.</p>
+        </div>
+        <div class="ladder-links">
+          <a href="ajian.html?clip=incline">Five angles ↗</a>
+          <a id="base-link" href="index.html?mode=ladder_full">HL forces ↗</a>
+          <a href="ajian.html">‹ Ajian Motion</a>
         </div>
       </aside>
       <section>

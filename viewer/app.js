@@ -1,4 +1,4 @@
-import { itinerary } from "./itinerary.js?v=incline1";
+import { itinerary } from "./itinerary.js?v=s4";
 import { GoalPanel, crossingStep, arenaZone } from "./goal.js?v=circuit1";
 import { depthView } from "./depth.js";
 import { createScene } from "./scene.js?v=circuit1";

@@ -24,6 +24,12 @@ On the Circuit map, select a platform from B through N in **Overview** to play a
 
 The [Ajian Motion 6.5.1](https://github.com/Ajian-Motion/ajian-motion) references retain the original 60 Hz timing. The skeleton and terrain are scaled to 78%. RP1 poses are fitted using inverse kinematics. These clips do not validate balance or contact forces. See the [Ajian Motion MIT license](LICENSE-ajian-motion.txt).
 
+### Three 58° ladder climbs
+
+[Compare Ajian S4, the previous reference and the HL simulation](https://mkygogo.github.io/HL-ACP/ajian.html?clip=trio&t=8.4). S4 generates its own foot placements and body motion. The earlier reference uses HL timing. Only the HL simulation provides contact forces.
+
+**Match rungs** aligns the three views at 25 rung landings and the first step onto the deck. The sidebar shows the mean absolute difference from HL across 24 joint angles at the current frame. [Original timing](https://mkygogo.github.io/HL-ACP/ajian.html?clip=trio&sync=time) plays the three motions at their own speeds. [Overlay](https://mkygogo.github.io/HL-ACP/ajian.html?clip=trio&display=overlay&t=8.4) aligns the robot bases and shows HL in cyan.
+
 ### Inclined ladder comparison
 
 [Compare the new ladder motions](https://mkygogo.github.io/HL-ACP/ajian.html?clip=incline&angle=58&pace=normal&t=10.5) with the original 58° simulation. Select 50°, 55°, 58°, 62° or 65° and choose Normal or Slow. Switching keeps both robots at the same point in the support sequence. Slow takes 30% longer and increases wrist and foot clearance.

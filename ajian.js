@@ -1,7 +1,7 @@
 import * as T from "three";
 import { OrbitControls } from "./OrbitControls.js";
 import { buildRobot, poseBody } from "./viewer/robot-view.js";
-import { initIncline } from "./incline.js";
+import { initIncline, initTrio } from "./incline.js?v=s4";
 
 const clips = {
   down: [
@@ -111,7 +111,8 @@ Object.assign(clips, walks);
 const $ = (id) => document.getElementById(id);
 const vec = (...args) => new T.Vector3(...args);
 const params = new URLSearchParams(location.search);
-const isIncline = params.get("clip") === "incline";
+const trio = params.get("clip") === "trio";
+const isIncline = trio || params.get("clip") === "incline";
 const width = isIncline ? 33 : 33 + 19 * 3;
 const decimal = (value) => (Math.abs(value) < 0.005 ? 0 : value).toFixed(2);
 let comparison,
@@ -233,7 +234,12 @@ function pose() {
     " / " +
     ((meta.duration ?? (meta.frames - 1) / meta.fps) * tempo).toFixed(2) +
     " s";
-  $("frame").textContent = frame + 1 + " / " + meta.frames + (comparison ? " frames · synced" : " frames · 60 Hz");
+  $("frame").textContent =
+    frame +
+    1 +
+    " / " +
+    meta.frames +
+    (trio ? " frames · " + comparison.mode : comparison ? " frames · synced" : " frames · 60 Hz");
   $("scrub").value = frame;
   dirty = true;
 }
@@ -250,7 +256,8 @@ function cameraPose(w, h) {
       next.add(v.fromArray(data, width * Math.min(meta.frames - 1, Math.max(0, frame + i))));
     next.divideScalar(17);
   }
-  if (comparison && view !== "wide" && camera.aspect < 0.6) next.x += 0.11;
+  if (trio && display === "split" && view !== "wide" && view !== "front") next.x += 0.16;
+  else if (comparison && view !== "wide" && camera.aspect < 0.6) next.x += 0.11;
   if (reset) {
     const wide = view === "wide";
     const look =
@@ -284,18 +291,19 @@ function draw() {
   const w = canvas.clientWidth,
     h = canvas.clientHeight;
   if (!w || !h) return;
-  const half = split ? Math.floor(w / 2) : w;
-  cameraPose(half, h);
+  const count = split ? (trio ? 3 : 2) : 1;
+  const pane = w / count;
+  cameraPose(pane, h);
   mint.transparent = display === "overlay";
   mint.opacity = mint.transparent ? 0.64 : 1;
   mint.depthTest = !mint.transparent;
   renderer.setScissorTest(true);
-  for (let i = 0; i <= (split ? 1 : 0); i++) {
+  for (let i = 0; i < count; i++) {
     comparison?.draw(i, display === "overlay");
     human.visible = !comparison && (i === 1 || display === "overlay");
     robot.visible = i === 0;
-    renderer.setViewport(half * i, 0, half, h);
-    renderer.setScissor(half * i, 0, half, h);
+    renderer.setViewport(pane * i, 0, pane, h);
+    renderer.setScissor(pane * i, 0, pane, h);
     renderer.render(scene, camera);
   }
   dirty = false;
@@ -395,7 +403,7 @@ function markers(phases) {
       const b = document.createElement("button");
       b.textContent = text;
       b.style.flex = Math.max(0.85, (arr[i + 1]?.[0] ?? meta.frames / meta.fps) - sec);
-      b.onclick = () => seek(Math.ceil(sec * meta.fps));
+      b.onclick = () => seek(Math.ceil(sec * meta.fps - 1e-7));
       return b;
     }),
   );
@@ -420,7 +428,7 @@ async function start() {
     if (o.isMesh) o.castShadow = true;
   });
   if (isIncline) {
-    comparison = await initIncline({
+    comparison = await (trio ? initTrio : initIncline)({
       spec,
       buf,
       scene,
@@ -434,7 +442,7 @@ async function start() {
       },
     });
     meta = comparison.meta;
-    clip = "incline";
+    clip = trio ? "trio" : "incline";
     frame = cursor = 0;
     markers(meta.marks.map((m) => [m.t, m.label]));
     comparison.start();

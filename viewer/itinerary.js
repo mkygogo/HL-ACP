@@ -71,9 +71,11 @@ export function itinerary(params, openStop) {
     location.assign(url);
   }
   layout.onchange = () => navigate(layout.value === "all" ? "tour" : /^[B-K]$/.test(id) ? id : "G");
+  route.add(new Option("58° · Compare three climbs ↗", "ajian-trio"));
   route.add(new Option("Compare ladders · 50°–65° ↗", "ajian-incline"));
   route.onchange = () => {
-    if (route.value === "ajian-incline") location.assign("ajian.html?clip=incline");
+    if (route.value === "ajian-trio") location.assign("ajian.html?clip=trio");
+    else if (route.value === "ajian-incline") location.assign("ajian.html?clip=incline");
     else navigate(route.value);
   };
   window.addEventListener("pageshow", () => {

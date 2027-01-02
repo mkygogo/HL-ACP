@@ -1,0 +1,82 @@
+{
+  "source": "Ajian Motion 6.5.1 / S4",
+  "config": {
+    "rungs": 26,
+    "spacing": 0.302,
+    "cadence": 93.0,
+    "speed": 0.91,
+    "before": 2.4,
+    "after": 2.0,
+    "life": 0.81,
+    "seed": 467,
+    "handrail": false,
+    "hz": 60
+  },
+  "frames": 1238,
+  "fps": 60,
+  "duration": 20.616666666666667,
+  "landings": [
+    143,
+    182,
+    221,
+    262,
+    301,
+    340,
+    376,
+    411,
+    445,
+    480,
+    516,
+    552,
+    589,
+    629,
+    670,
+    712,
+    756,
+    799,
+    842,
+    883,
+    922,
+    959,
+    996,
+    1032,
+    1073,
+    1116
+  ],
+  "metrics": {
+    "minMarginDeg": 2.811,
+    "maxSupportMm": 0.1098,
+    "maxPenetrationMm": 0.0,
+    "minWristNormalZ": 0.9582
+  },
+  "marks": [
+    {
+      "label": "Approach",
+      "t": 0.0
+    },
+    {
+      "label": "Mount",
+      "t": 2.3833333333333333
+    },
+    {
+      "label": "Climb",
+      "t": 3.683333333333333
+    },
+    {
+      "label": "Pull over",
+      "t": 15.983333333333333
+    },
+    {
+      "label": "Step up",
+      "t": 18.6
+    },
+    {
+      "label": "Rise",
+      "t": 19.333333333333332
+    },
+    {
+      "label": "Stand",
+      "t": 20.05
+    }
+  ]
+}

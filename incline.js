@@ -13,6 +13,20 @@ function ladder(group, boxes) {
   });
 }
 
+function ghostMaterial(original, ghost) {
+  original.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const mat = obj.material;
+    mat.userData.base ??= mat.color.clone();
+    mat.color.copy(ghost ? new T.Color(0x52ffda) : mat.userData.base);
+    mat.transparent = ghost;
+    mat.opacity = ghost ? 0.28 : 1;
+    mat.depthWrite = !ghost;
+    obj.castShadow = !ghost;
+    mat.needsUpdate = true;
+  });
+}
+
 export async function initIncline({ spec, buf, scene, terrain, file, params, change }) {
   document.body.classList.add("inclined");
   document.querySelector("aside").hidden = true;
@@ -113,17 +127,7 @@ export async function initIncline({ spec, buf, scene, terrain, file, params, cha
       forces.forEach((el, j) => (el.textContent = Math.round(reference[frame * 37 + 33 + j]) + " N"));
       if (display !== lastDisplay) {
         const ghost = display === "overlay";
-        original.traverse((obj) => {
-          if (!obj.isMesh) return;
-          const mat = obj.material;
-          mat.userData.base ??= mat.color.clone();
-          mat.color.copy(ghost ? new T.Color(0x52ffda) : mat.userData.base);
-          mat.transparent = ghost;
-          mat.opacity = ghost ? 0.28 : 1;
-          mat.depthWrite = !ghost;
-          obj.castShadow = !ghost;
-          mat.needsUpdate = true;
-        });
+        ghostMaterial(original, ghost);
         lastDisplay = display;
       }
       return title;
@@ -132,6 +136,143 @@ export async function initIncline({ spec, buf, scene, terrain, file, params, cha
       terrain.visible = i === 0;
       group.visible = i === 1 || overlay;
       baseTerrain.visible = i === 1;
+    },
+  };
+}
+
+// Comparison only. Detect the first sustained foot loads after leaving the ground.
+function loadFrames(reference, meta) {
+  const hits = [];
+  const start = Math.round(meta.marks[1].t * meta.fps);
+  for (let i = start; i < meta.frames && hits.length < 26; i++) {
+    const k = 33 + (hits.length % 2);
+    const loaded = (f) => reference[f * 37 + k] > 30;
+    if (!loaded(i) || loaded(i - 1)) continue;
+    let j = i;
+    while (j < meta.frames && loaded(j)) j++;
+    if (j - i >= 0.3 * meta.fps) hits.push(i);
+  }
+  if (hits.length !== 26) throw Error("Could not match foot contacts in the simulation");
+  return hits;
+}
+
+export async function initTrio({ spec, buf, scene, terrain, file, params, change }) {
+  document.body.classList.add("inclined", "trio");
+  document.querySelector("aside").hidden = true;
+  $("trio-panel").hidden = false;
+  document.title = "58° Ladder Comparison · HL-ACP Motion Viewer";
+  document.querySelector("header strong").textContent = "RP1 · 58° Ladder";
+  document.querySelector("header small").textContent = "Two references · One simulation";
+  for (const [i, b] of [...$("compare").children].entries())
+    b.textContent = ["Ajian S4", "Compare all", "Overlay"][i];
+  const [source, old, ...arrays] = await Promise.all([
+    file(path + "independent.json", true),
+    file(path + "index.json", true),
+    ...["independent", "58-normal", "baseline"].map((k) => file(path + k + ".bin")),
+  ]);
+  const [fresh, prior, base] = arrays.map((b) => new Float32Array(b));
+  if (
+    fresh.length !== source.frames * 33 ||
+    prior.length !== old.frames * 33 ||
+    base.length !== old.frames * 37 ||
+    ![fresh, prior, base].every((a) => a.every(Number.isFinite))
+  )
+    throw Error("Invalid ladder comparison data");
+  const timed = params.get("sync") === "time";
+  const mode = timed ? "Original timing" : "Match rungs";
+  const meta = { ...source };
+  let data = fresh;
+  if (timed) {
+    meta.duration = old.duration;
+    meta.frames = Math.ceil(meta.duration * source.fps) + 1;
+    data = new Float32Array(meta.frames * 33);
+    data.set(fresh);
+    for (let i = source.frames; i < meta.frames; i++) data.set(fresh.subarray(-33), i * 33);
+  }
+  const landmarks = [0, ...source.landings, source.frames - 1];
+  const matching = [0, ...loadFrames(base, old), old.frames - 1];
+  function oldFrame(frame) {
+    if (timed) return Math.min(old.frames - 1, Math.round((frame * old.fps) / source.fps));
+    let i = 1;
+    while (landmarks[i] < frame) i++;
+    const ratio = (frame - landmarks[i - 1]) / (landmarks[i] - landmarks[i - 1]);
+    return Math.round(matching[i - 1] + ratio * (matching[i] - matching[i - 1]));
+  }
+  for (const b of $("sync").children) {
+    b.setAttribute("aria-pressed", b.dataset.sync === (timed ? "time" : "rung"));
+    b.onclick = () => {
+      if (b.getAttribute("aria-pressed") === "true") return;
+      const url = new URL(location.href);
+      url.searchParams.set("sync", b.dataset.sync);
+      location.href = url;
+    };
+  }
+  $("sync-note").textContent = timed
+    ? "Each motion plays at its own pace. The first to finish holds its final pose."
+    : "Ajian S4 sets the pace. The other views line up at each foot landing. Each clock shows the time in its own recording.";
+  if (timed) $("joint-diff").hidden = true;
+  $("new-metrics").textContent =
+    source.duration.toFixed(2) + " s · 60 Hz · Min. joint margin " + source.metrics.minMarginDeg.toFixed(2) + "°";
+  ladder(terrain, old.terrain[58]);
+  const others = [prior, base].map((track, i) => {
+    const g = new T.Group(),
+      floor = new T.Group();
+    const rp = buildRobot(spec, buf, g, false);
+    g.traverse((o) => {
+      if (o.isMesh) o.castShadow = true;
+    });
+    ladder(floor, old.terrain[58]);
+    scene.add(g, floor);
+    return { g, floor, rp, track, stride: i ? 37 : 33 };
+  });
+  $("labels").append(document.createElement("span"));
+  const labels = $("labels").children;
+  const pos = new T.Vector3();
+  let overlay;
+  return {
+    meta,
+    mode,
+    start: () => change(data, 1),
+    pose(q, frame, display) {
+      const j = oldFrame(frame);
+      const a = Math.min(frame / source.fps, source.duration),
+        b = Math.min(j / old.fps, old.duration);
+      for (const { g, floor, rp, track, stride } of others) {
+        poseBody(track, j, rp.bodies, rp.hinges, rp.rest, stride);
+        if ($("view").value === "wide" && display === "split") g.position.set(0, 0, 0);
+        else g.position.fromArray(q, frame * 33).sub(pos.fromArray(track, j * stride));
+        floor.position.copy(g.position);
+      }
+      if (overlay !== (display === "overlay")) {
+        overlay = display === "overlay";
+        ghostMaterial(others[1].g, overlay);
+      }
+      if (!timed) {
+        const mean = (track, idx) => {
+          let sum = 0;
+          for (let k = 7; k < 31; k++) sum += Math.abs(track[idx * 33 + k] - base[j * 37 + k]);
+          return ((sum * 180) / Math.PI / 24).toFixed(2) + "°";
+        };
+        $("diff1").textContent = mean(q, frame);
+        $("diff2").textContent = mean(prior, j);
+      }
+      labels[0].textContent = "Ajian S4 · " + a.toFixed(2) + " s";
+      labels[1].textContent = "Previous · " + b.toFixed(2) + " s";
+      labels[2].textContent = "HL simulation · " + b.toFixed(2) + " s";
+      $("base-link").href = "index.html?mode=ladder_full&t=" + b.toFixed(3);
+      $("height").textContent = overlay
+        ? "Cyan · HL simulation, bases aligned"
+        : frame >= source.frames
+          ? "Ajian S4 finished"
+          : mode;
+      return "Ajian S4";
+    },
+    draw(i, ghost) {
+      terrain.visible = i === 0;
+      others.forEach(({ g, floor }, k) => {
+        g.visible = i === k + 1 || (ghost && k === 1);
+        floor.visible = i === k + 1;
+      });
     },
   };
 }
